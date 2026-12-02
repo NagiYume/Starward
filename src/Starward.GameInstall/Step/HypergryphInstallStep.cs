@@ -63,8 +63,9 @@ internal sealed partial class HypergryphInstallStep : PackageStepBase
             string downloads = HypergryphInstallMetadata.GetDownloadsDirectory(context.InstallPath);
             bool hasStagedUpdate = context.Operation == GameInstallOperation.Update && Directory.Exists(downloads)
                 && Directory.EnumerateFiles(downloads).Any();
-            Version? installedVersion = await HypergryphGameConfig.GetArknightsInstallVersionAsync(
-                context.GameId, context.InstallPath, cancellationToken, allowIncompleteExecutable: hasStagedUpdate);
+            Version? installedVersion = isArknightsUpdate
+                ? await HypergryphGameConfig.ResumeArknightsVersionCommitAsync(context.GameId, context.InstallPath, cancellationToken, hasStagedUpdate)
+                : await HypergryphGameConfig.GetArknightsInstallVersionAsync(context.GameId, context.InstallPath, cancellationToken);
             if (installedVersion is not null)
             {
                 localVersion = installedVersion.ToString();

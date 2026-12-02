@@ -59,9 +59,16 @@ internal sealed partial class HypergryphInstallStep
             throw new FileNotFoundException("The updated Arknights executable is missing.", exeName);
         }
         cancellationToken.ThrowIfCancellationRequested();
+        string stagedExe = GetGameFilePath(stagingPath, exeName);
+        string stagedConfig = GetGameFilePath(stagingPath, "config.ini");
+        if (File.Exists(stagedExe) && File.Exists(stagedConfig))
+        {
+            stagedConfig = await HypergryphGameConfig.PrepareArknightsVersionCommitAsync(context.GameId, context.InstallPath,
+                stagedConfig, stagedExe, latest.Version, latest.Package.GameFilesMD5, cancellationToken);
+        }
         foreach (string name in new[] { "game_files", "verify_files", exeName, "config.ini" })
         {
-            string staged = GetGameFilePath(stagingPath, name);
+            string staged = name == "config.ini" ? stagedConfig : GetGameFilePath(stagingPath, name);
             if (File.Exists(staged))
             {
                 File.Move(staged, GetGameFilePath(context.InstallPath, name), true);
