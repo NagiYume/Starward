@@ -216,7 +216,7 @@ internal class PackageStepBase : StepBase
             using FileStream fs_source = File.OpenRead(source);
             using FileStream fs_diff = File.OpenRead(diff);
             using FileStream fs_target = File.Create(tmp);
-            await HPatch.HPatch.PatchAsync(fs_source, fs_diff, fs_target, cancellationToken: cancellation);
+            await HPatch.HPatch.TryPatchAsync(fs_source, fs_diff, fs_target, cancellation);
         }
         catch (Exception ex)
         {

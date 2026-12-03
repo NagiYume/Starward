@@ -64,6 +64,7 @@ internal partial class GameFeatureConfig
             HypergryphGameConstants.EndfieldAppCode or HypergryphGameConstants.GlobalEndfieldAppCode
                 or HypergryphGameConstants.BilibiliEndfieldId => endfield_gacha,
             _ when HypergryphGameConstants.IsEndfield(gameId.GameBiz) => endfield_channel,
+            GameId.hyg_cn or GameId.hyg_global => hyg,
             _ => Default,
         };
         return config;
@@ -273,6 +274,21 @@ internal partial class GameFeatureConfig
         ],
         InGameNoticesWindow = true,
         SupportDailyNote = true,
+    };
+
+
+    private static readonly GameFeatureConfig hyg = new()
+    {
+        SupportedPages =
+        [
+            nameof(GameLauncherPage),
+            nameof(ScreenshotPage),
+            //nameof(GachaLogPage),
+            //nameof(GameRecordPage),
+            //nameof(SelfQueryPage),
+        ],
+        InGameNoticesWindow = false,
+        SupportDailyNote = false,
     };
 
 

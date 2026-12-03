@@ -7,6 +7,7 @@ using Starward.Features.Database;
 using Starward.Features.GamepadControl;
 using Starward.Features.Passport;
 using Starward.Features.ViewHost;
+using Starward.Features.Widget;
 using System;
 using System.Collections;
 using System.IO;
@@ -67,6 +68,16 @@ public partial class App : Application
 
     protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs _)
     {
+        if (AppConfig.IsWidgetProviderProcess)
+        {
+            DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
+            if (!WidgetComServer.Start())
+            {
+                Environment.Exit(1);
+            }
+            return;
+        }
+
         string[] args = Environment.GetCommandLineArgs().Skip(1).ToArray();
 
         // Release builds can use the generated XAML entry point instead of Program.Main.
