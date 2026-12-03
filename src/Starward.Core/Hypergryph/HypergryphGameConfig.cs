@@ -12,7 +12,7 @@ public static class HypergryphGameConfig
         GameId gameId, string installPath, CancellationToken cancellationToken = default, bool allowIncompleteExecutable = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (gameId.GameBiz.Value != GameBiz.arknights_cn)
+        if (!HypergryphGameConstants.IsArknights(gameId.GameBiz))
         {
             return null;
         }

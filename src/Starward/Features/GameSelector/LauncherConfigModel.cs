@@ -121,7 +121,7 @@ public partial class LauncherConfigModel : ObservableObject
 
     public static List<LauncherConfigModel> GetAll()
     {
-        _all = [.. GetDefault(), BiliGI, BiliHSR, BiliZZZ, BiliEndfield, .. LoadExtra()];
+        _all = [.. GetDefault(), BiliGI, BiliHSR, BiliZZZ, BiliArknights, BiliEndfield, .. LoadExtra()];
         return _all;
     }
 
@@ -252,6 +252,10 @@ public partial class LauncherConfigModel : ObservableObject
     public static LauncherConfigModel BiliHSR => new("6P5gHMNyK3", 14, 0, ServerRegion.miHoYo, "bilibili - 星穹铁道", "ms-appx:///Assets/Image/icon_bilibili.png", "ms-appx:///Assets/Image/gameicon_bilibili.png", false, false);
 
     public static LauncherConfigModel BiliZZZ => new("xV0f4r1GT0", 14, 0, ServerRegion.miHoYo, "bilibili - 绝区零", "ms-appx:///Assets/Image/icon_bilibili.png", "ms-appx:///Assets/Image/gameicon_bilibili.png", false, false);
+
+    public static LauncherConfigModel BiliArknights => new(HypergryphGameConstants.BilibiliArknightsLauncherAppCode, 2, 2, ServerRegion.Hypergryph,
+        $"bilibili - {new GameBiz(GameBiz.arknights_bilibili).ToGameName()}",
+        "ms-appx:///Assets/Image/icon_bilibili.png", HypergryphGameConstants.BilibiliLogo, false, false);
 
     public static LauncherConfigModel BiliEndfield => new(HypergryphGameConstants.BilibiliEndfieldId, 2, 2, ServerRegion.Hypergryph,
         $"bilibili - {new GameBiz(GameBiz.endfield_bilibili).ToGameName()}",

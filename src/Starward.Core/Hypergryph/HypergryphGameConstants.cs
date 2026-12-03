@@ -38,6 +38,10 @@ public static class HypergryphGameConstants
 
     public const string ArknightsAppCode = "GzD1CpaWgmSq1wew";
 
+    public const string BilibiliArknightsLauncherAppCode = "Ae1Pa3Oi2PRHpLAP";
+
+    public const string BilibiliArknightsId = "arknights." + ArknightsAppCode + ".2.2";
+
     public const string GlobalLauncherAppCode = "TiaytKBUIEdoEwRT";
 
     public const string GlobalEndfieldAppCode = "YDUTE5gscDZ229CW";
@@ -125,7 +129,7 @@ public static class HypergryphGameConstants
     public static bool IsEndfield(GameBiz gameBiz) =>
         gameBiz.Value is GameBiz.endfield_cn or GameBiz.endfield_global or GameBiz.endfield_bilibili or GameBiz.endfield_channel;
 
-    public static bool IsArknights(GameBiz gameBiz) => gameBiz.Value is GameBiz.arknights_cn;
+    public static bool IsArknights(GameBiz gameBiz) => gameBiz.Value is GameBiz.arknights_cn or GameBiz.arknights_bilibili;
 
     public static GameId? CreateEndfieldChannelGameId(string? appCode, int channel, int subChannel)
     {
@@ -173,6 +177,14 @@ public static class HypergryphGameConstants
     public static HypergryphGameProfile GetGameProfile(GameId gameId) => gameId.GameBiz.Value switch
     {
         GameBiz.arknights_cn => ChinaArknightsProfile,
+        GameBiz.arknights_bilibili => ChinaArknightsProfile with
+        {
+            GameBiz = GameBiz.arknights_bilibili,
+            LauncherAppCode = BilibiliArknightsLauncherAppCode,
+            Channel = "2",
+            SubChannel = "2",
+            InstallationDirectory = "Arknights bilibili",
+        },
         GameBiz.endfield_cn => ChinaEndfieldProfile,
         GameBiz.endfield_global => GlobalEndfieldProfile,
         GameBiz.endfield_bilibili or GameBiz.endfield_channel

@@ -18,6 +18,7 @@ internal sealed class HypergryphGameClient(HttpClient http, IFusionCache cache, 
     {
         HypergryphGameConstants.LauncherAppCode =>
             [GameId.FromGameBiz(GameBiz.arknights_cn)!, GameId.FromGameBiz(GameBiz.endfield_cn)!],
+        HypergryphGameConstants.BilibiliArknightsLauncherAppCode => [GameId.FromGameBiz(GameBiz.arknights_bilibili)!],
         HypergryphGameConstants.GlobalLauncherAppCode => [GameId.FromGameBiz(GameBiz.endfield_global)!],
         _ when HypergryphGameConstants.GetEndfieldChannelGameId(LauncherConfig.Id) is GameId gameId => [gameId],
         _ => [],

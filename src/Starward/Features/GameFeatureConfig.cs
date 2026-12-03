@@ -60,7 +60,7 @@ internal partial class GameFeatureConfig
             GameId.nap_cn => nap_cn,
             GameId.nap_global => nap_global,
             GameId.nap_bili => nap_bilibili,
-            HypergryphGameConstants.ArknightsAppCode => arknights_cn,
+            HypergryphGameConstants.ArknightsAppCode or HypergryphGameConstants.BilibiliArknightsId => arknights_cn,
             HypergryphGameConstants.EndfieldAppCode or HypergryphGameConstants.GlobalEndfieldAppCode
                 or HypergryphGameConstants.BilibiliEndfieldId => endfield_gacha,
             _ when HypergryphGameConstants.IsEndfield(gameId.GameBiz) => endfield_channel,

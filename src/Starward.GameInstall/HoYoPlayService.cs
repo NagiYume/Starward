@@ -134,6 +134,10 @@ public class HoYoPlayService
         if (HypergryphGameConstants.IsHypergryphGame(gameId.GameBiz))
         {
             var profile = HypergryphGameConstants.GetGameProfile(gameId);
+            if (gameId.GameBiz.Value == GameBiz.arknights_bilibili)
+            {
+                return new LauncherConfig(profile.LauncherAppCode, 2, 2, ServerRegion.Hypergryph);
+            }
             if (gameId.GameBiz.Value is GameBiz.endfield_bilibili or GameBiz.endfield_channel)
             {
                 return new LauncherConfig(gameId.Id, int.Parse(profile.Channel, CultureInfo.InvariantCulture),

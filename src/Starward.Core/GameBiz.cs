@@ -50,6 +50,7 @@ public record struct GameBiz
 
     public const string arknights = "arknights";
     public const string arknights_cn = "arknights_cn";
+    public const string arknights_bilibili = "arknights_bilibili";
 
 
     public const string endfield = "endfield";
@@ -92,7 +93,7 @@ public record struct GameBiz
         //clgm_cn or clgm_global => true,
         hkrpg_cn or hkrpg_global or hkrpg_bilibili => true,
         nap_cn or nap_global or nap_bilibili => true,
-        arknights_cn => true,
+        arknights_cn or arknights_bilibili => true,
         endfield_cn or endfield_global or endfield_bilibili or endfield_channel => true,
         _ => false,
     };

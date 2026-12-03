@@ -15,7 +15,7 @@ public static class HypergryphGameMetadata
         string? regionLogo = gameId.GameBiz.Value switch
         {
             GameBiz.endfield_cn or GameBiz.endfield_channel => HypergryphGameConstants.HypergryphLogo,
-            GameBiz.endfield_bilibili => HypergryphGameConstants.BilibiliLogo,
+            GameBiz.arknights_bilibili or GameBiz.endfield_bilibili => HypergryphGameConstants.BilibiliLogo,
             GameBiz.endfield_global => HypergryphGameConstants.GryphlineLogo,
             _ => null,
         };

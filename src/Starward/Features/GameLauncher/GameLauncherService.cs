@@ -495,7 +495,7 @@ internal partial class GameLauncherService
         {
             GameBiz.hk4e_cn or GameBiz.hk4e_bilibili => "YuanShen.exe",
             GameBiz.hk4e_global => "GenshinImpact.exe",
-            GameBiz.arknights_cn => HypergryphGameConstants.ArknightsExeName,
+            _ when HypergryphGameConstants.IsArknights(gameBiz) => HypergryphGameConstants.ArknightsExeName,
             _ when HypergryphGameConstants.IsEndfield(gameBiz) => HypergryphGameConstants.EndfieldExeName,
             _ => gameBiz.Game switch
             {

@@ -93,15 +93,32 @@ jobs:
           set -euo pipefail
           channel=(--latest)
           if [[ "$PREVIEW" == true ]]; then channel=(--prerelease --latest=false); fi
-          notes=(--generate-notes)
-          if [[ -n "$NOTES" ]]; then notes=(--notes "$NOTES"); fi
+          cat > release-notes.md <<'TABLE'
+          ## Windows 下载
+
+          | 处理器架构 | 安装版（运行安装程序） | 便携版（解压后运行） |
+          | --- | --- | --- |
+          TABLE
+          for arch in x64 arm64; do
+            label='x64（大多数 Intel、AMD 电脑）'
+            if [[ "$arch" == arm64 ]]; then label='ARM64（骁龙等 Windows on Arm 电脑）'; fi
+            setup=$(jq -er --arg key "$arch-setup" '.releases[$key].package_url' release-assets/release-info.json)
+            portable=$(jq -er --arg key "$arch-portable" '.releases[$key].package_url' release-assets/release-info.json)
+            printf '| %s | [下载 EXE](%s) | [下载 7z](%s) |\n' "$label" "$setup" "$portable" >> release-notes.md
+          done
+          printf '\n' >> release-notes.md
+          if [[ -n "$NOTES" ]]; then
+            printf '%s\n' "$NOTES" >> release-notes.md
+          else
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$RELEASE_TAG" -f target_commitish="$GITHUB_SHA" --jq .body >> release-notes.md
+          fi
           if gh release view "$RELEASE_TAG" --json isDraft,targetCommitish > existing.json 2>/dev/null; then
             jq -e --arg sha "$GITHUB_SHA" '.isDraft and .targetCommitish == $sha' existing.json >/dev/null
             gh release upload "$RELEASE_TAG" release-assets/* --clobber
           else
             gh release create "$RELEASE_TAG" release-assets/* --draft --target "$GITHUB_SHA" \
-              --title "Starward $RELEASE_TAG" "${notes[@]}"
+              --title "Starward $RELEASE_TAG" --notes-file release-notes.md
           fi
           gh release view "$RELEASE_TAG" --json assets > uploaded.json
           python3 .github/scripts/verify_release.py "$RELEASE_TAG" artifacts release-assets uploaded.json
-          gh release edit "$RELEASE_TAG" --draft=false "${channel[@]}"
+          gh release edit "$RELEASE_TAG" --notes-file release-notes.md --draft=false "${channel[@]}"

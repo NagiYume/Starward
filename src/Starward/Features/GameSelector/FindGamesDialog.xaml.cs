@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Win32;
 using Starward.Core.HoYoPlay;
+using Starward.Core.Hypergryph;
 using Starward.GameInstall;
 using Starward.GameInstall.Model;
 using Starward.GameInstall.Service;
@@ -335,8 +336,41 @@ public sealed partial class FindGamesDialog : ContentDialogBase
                     string name = Path.GetFileName(file);
                     if (exes.Contains(name))
                     {
-                        string? md5 = await HashService.GetFileMD5Async(file, cancellation);
                         string dir = Path.GetDirectoryName(file)!;
+                        if (string.Equals(name, HypergryphGameConstants.ArknightsExeName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var metadata = await HypergryphInstallMetadata.ReadAsync(dir, cancellation);
+                            foreach (var model in models.Where(x => HypergryphGameConstants.IsArknights(x.GameInfo.GameBiz)))
+                            {
+                                Version? version;
+                                try
+                                {
+                                    version = await HypergryphGameConfig.GetArknightsInstallVersionAsync(model.GameInfo, dir, cancellation);
+                                }
+                                catch (InvalidDataException)
+                                {
+                                    continue;
+                                }
+                                if (version is null && metadata?.IsFor(model.GameInfo) != true)
+                                {
+                                    continue;
+                                }
+                                model.Paths.Add(new FindGameModelPath
+                                {
+                                    InstallPath = dir,
+                                    Version = version?.ToString() ?? metadata?.Version,
+                                    SizeText = GetFolderSize(dir),
+                                });
+                                if (!result.Contains(model))
+                                {
+                                    result.Add(model);
+                                }
+                                break;
+                            }
+                            continue;
+                        }
+
+                        string? md5 = await HashService.GetFileMD5Async(file, cancellation);
                         GameConfigIni? configIni = await GameConfigService.GetGameConfigIniAsync(dir, cancellation);
                         var list = GetMatchesModel(models, name, md5);
                         if (list.Count == 0 && configIni is not null && !string.IsNullOrWhiteSpace(configIni.GameBiz))
