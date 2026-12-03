@@ -14,7 +14,7 @@ using Vanara.PInvoke;
 
 namespace Starward.GameInstall.Step;
 
-internal sealed class HypergryphInstallStep : PackageStepBase
+internal sealed partial class HypergryphInstallStep : PackageStepBase
 {
     private const int DownloadConcurrency = 4;
 
@@ -30,6 +30,8 @@ internal sealed class HypergryphInstallStep : PackageStepBase
     };
 
     private readonly HypergryphLauncherClient _launcherClient;
+    private readonly HypergryphPackageCache _packageCache = new();
+    private readonly List<FileStream> _borrowedPackages = [];
     private string? _localVersion;
 
     public HypergryphInstallStep(GameInstallContext context, IServiceProvider services) : base(context, services)
@@ -53,15 +55,17 @@ internal sealed class HypergryphInstallStep : PackageStepBase
             metadata = null;
         }
         string localVersion = metadata?.Version ?? "";
-        if (HypergryphGameConstants.IsArknights(context.GameId.GameBiz)
-            && context.Operation is GameInstallOperation.Update or GameInstallOperation.Predownload)
+        bool isArknights = HypergryphGameConstants.IsArknights(context.GameId.GameBiz);
+        bool isArknightsUpdate = isArknights && context.Operation is GameInstallOperation.Update;
+        if (isArknights && context.Operation is GameInstallOperation.Update or GameInstallOperation.Predownload)
         {
             // A paused extraction may have replaced config.ini before the matching executable.
             string downloads = HypergryphInstallMetadata.GetDownloadsDirectory(context.InstallPath);
             bool hasStagedUpdate = context.Operation == GameInstallOperation.Update && Directory.Exists(downloads)
                 && Directory.EnumerateFiles(downloads).Any();
-            Version? installedVersion = await HypergryphGameConfig.GetArknightsInstallVersionAsync(
-                context.GameId, context.InstallPath, cancellationToken, allowIncompleteExecutable: hasStagedUpdate);
+            Version? installedVersion = isArknightsUpdate
+                ? await HypergryphGameConfig.ResumeArknightsVersionCommitAsync(context.GameId, context.InstallPath, cancellationToken, hasStagedUpdate)
+                : await HypergryphGameConfig.GetArknightsInstallVersionAsync(context.GameId, context.InstallPath, cancellationToken);
             if (installedVersion is not null)
             {
                 localVersion = installedVersion.ToString();
@@ -76,7 +80,7 @@ internal sealed class HypergryphInstallStep : PackageStepBase
         if (string.IsNullOrWhiteSpace(localVersion) && File.Exists(Path.Combine(context.InstallPath, profile.ExeName)))
         {
             localVersion = await IsLatestOfficialInstallAsync(context, latest, cancellationToken) ? latest.Version : "0.0.0";
-            if (localVersion == latest.Version && !useGameFiles)
+            if (localVersion == latest.Version && !useGameFiles && !isArknightsUpdate)
             {
                 metadata = new HypergryphInstallMetadata
                 {
@@ -89,9 +93,26 @@ internal sealed class HypergryphInstallStep : PackageStepBase
             }
         }
 
+        // An interrupted update or the official launcher may already have installed the new
+        // executable. Check the actual files before finishing a resumed update.
+        if (isArknightsUpdate && localVersion == latest.Version && latest.Patch is not { DownloadParts.Count: > 0 })
+        {
+            useGameFiles = true;
+        }
         _localVersion = localVersion;
         string? donorPath = hasDonor ? context.HardLinkPath : null;
-        await ExecutePackageInstallAsync(latest, metadata, useGameFiles, donorPath, cancellationToken);
+        try
+        {
+            await ExecutePackageInstallAsync(latest, metadata, useGameFiles, donorPath, cancellationToken);
+        }
+        finally
+        {
+            foreach (FileStream stream in _borrowedPackages)
+            {
+                stream.Dispose();
+            }
+            _borrowedPackages.Clear();
+        }
 
         // Full package extraction breaks hard links. Seed the hot-update VFS only after all base files are installed.
         if (donorPath is not null && context.Operation is not GameInstallOperation.Predownload)
@@ -115,8 +136,9 @@ internal sealed class HypergryphInstallStep : PackageStepBase
             string downloadDirectory = HypergryphInstallMetadata.GetDownloadsDirectory(context.InstallPath);
             IReadOnlyList<HypergryphPackagePart> parts = latest.Patch is { DownloadParts.Count: > 0 } patch
                 ? patch.DownloadParts : latest.Package.Packs;
-            long downloadLimit = parts.Count == 0 ? long.MaxValue : parts.Sum(part =>
-                GetRemainingDownloadBytes(Path.Combine(downloadDirectory, part.GetFileName()), part.PackageSize));
+            string?[] cached = await _packageCache.FindVerifiedPartsAsync(context.InstallPath, parts, cancellationToken);
+            long downloadLimit = parts.Count == 0 ? long.MaxValue : parts.Select((part, i) => cached[i] is not null
+                ? 0L : GetRemainingPackageBytes(Path.Combine(downloadDirectory, part.GetFileName()), part.PackageSize)).Sum();
             if (downloadLimit > 0 && await ExecuteGameFilesAsync(context, latest, donorPath, cancellationToken, downloadLimit))
             {
                 return;
@@ -126,10 +148,14 @@ internal sealed class HypergryphInstallStep : PackageStepBase
 
         if (context.Operation is not GameInstallOperation.Predownload)
         {
+            string launcherCache = Path.Combine(context.InstallPath, "launcher_tmp");
             foreach (string file in Directory.EnumerateFiles(context.InstallPath, "*", SearchOption.AllDirectories))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                File.SetAttributes(file, FileAttributes.Normal);
+                if (!IsWithin(file, launcherCache))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
             }
         }
 
@@ -207,12 +233,13 @@ internal sealed class HypergryphInstallStep : PackageStepBase
         try
         {
             encrypted = await _launcherClient.GetGameFilesAsync(latest.Package, cancellationToken);
-            files = HypergryphLauncherClient.ReadEndfieldGameFiles(encrypted);
+            string executableName = HypergryphGameConstants.GetGameProfile(context.GameId).ExeName;
+            files = HypergryphLauncherClient.ReadGameFiles(encrypted, executableName);
             if (downloadLimit.HasValue && File.Exists(manifestPath))
             {
                 byte[] previous = await File.ReadAllBytesAsync(manifestPath, cancellationToken);
                 var currentPaths = files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                obsolete = HypergryphLauncherClient.ReadEndfieldGameFiles(previous).Where(file => !currentPaths.Contains(file.Path))
+                obsolete = HypergryphLauncherClient.ReadGameFiles(previous, executableName).Where(file => !currentPaths.Contains(file.Path))
                     .Select(file => GetGameFilePath(context.InstallPath, file.Path)).ToArray();
             }
         }
@@ -311,7 +338,7 @@ internal sealed class HypergryphInstallStep : PackageStepBase
             await ReplaceManifestAsync(manifestPath, encrypted, CancellationToken.None);
             await WriteInstalledMetadataAsync(context, latest, CancellationToken.None);
             context.AddHardLinkBytes(linkedBytes);
-            _stepLogger.LogInformation("Hard linked {Count} Endfield files ({Bytes} bytes).", links.Count, linkedBytes);
+            _stepLogger.LogInformation("Verified game files, repaired {Repaired} and hard linked {Count} ({Bytes} bytes).", pending.Count, links.Count, linkedBytes);
             return true;
         }
         finally
@@ -405,6 +432,11 @@ internal sealed class HypergryphInstallStep : PackageStepBase
         }
         catch (OperationCanceledException)
         {
+            throw;
+        }
+        catch (Exception ex) when (latest.Patch!.IsV2 && HypergryphGameConstants.IsArknights(context.GameId.GameBiz))
+        {
+            _stepLogger.LogWarning(ex, "Arknights patch update failed. Retaining the downloaded parts for retry.");
             throw;
         }
         catch (Exception ex)
@@ -513,6 +545,12 @@ internal sealed class HypergryphInstallStep : PackageStepBase
             await ExtractPackagesAsync(files, stagingPath, patch.CDKey, 0.45, cancellationToken);
 
             HypergryphPatchManifest manifest = await ReadV2PatchManifestAsync(stagingPath, patch, cancellationToken);
+            if (HypergryphGameConstants.IsArknights(context.GameId.GameBiz))
+            {
+                await InstallArknightsV2PatchAsync(context, stagingPath, latest, patch, manifest, cancellationToken);
+                DeleteDownloadedFiles(files);
+                return;
+            }
             HypergryphV2VerifyManifest verifyManifest = await ReadV2VerifyManifestAsync(stagingPath, cancellationToken);
             context.Step = RunnerStep.Patching;
             context.ProgressDisplay = ProgressDisplay.Progress;
@@ -541,7 +579,8 @@ internal sealed class HypergryphInstallStep : PackageStepBase
         GameInstallContext context,
         string stagingPath,
         HypergryphPatchManifest manifest,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        List<HypergryphVerifyFile>? repair = null)
     {
         string vfsRoot = GetSafePath(context.InstallPath, manifest.VfsBasePath);
         List<string> obsoleteFiles = [];
@@ -552,29 +591,30 @@ internal sealed class HypergryphInstallStep : PackageStepBase
             cancellationToken.ThrowIfCancellationRequested();
             string relativeTarget = Path.Combine(item.NamePath, item.Name);
             string target = GetSafePath(vfsRoot, relativeTarget);
-
-            if (!await MatchesAsync(context, target, item.Size, item.MD5, cancellationToken))
+            if (repair is not null)
             {
-                if (!string.IsNullOrWhiteSpace(item.LocalPath))
+                string relative = Path.Combine(manifest.VfsBasePath, relativeTarget).Replace('\\', '/');
+                ValidateArknightsTarget(relative, item.Size, item.MD5);
+                target = GetGameFilePath(context.InstallPath, relative);
+                if (ArknightsVersionFiles.Contains(relative))
                 {
-                    string source = GetSafePath(stagingPath, item.LocalPath);
-                    await ReplaceFileAsync(source, target, item.Size, item.MD5, context, cancellationToken);
+                    repair.Add(new HypergryphVerifyFile { Path = relative, Size = item.Size, MD5 = item.MD5 });
+                    continue;
                 }
-                else
+            }
+
+            try
+            {
+                string? obsolete = await ApplyV2FileAsync(context, stagingPath, vfsRoot, target, item, cancellationToken);
+                if (obsolete is not null)
                 {
-                    HypergryphPatchDiff? diff = await FindApplicablePatchAsync(context, vfsRoot, item.Patches, cancellationToken);
-                    if (diff is null)
-                    {
-                        throw new InvalidDataException($"No applicable Endfield patch was found for {relativeTarget}.");
-                    }
-                    string source = GetSafePath(vfsRoot, Path.Combine(diff.BaseFilePath, diff.BaseFile));
-                    string diffPath = GetSafePath(stagingPath, Path.Combine("vfs_files", "vfs_patch", diff.PatchPath, diff.Patch));
-                    await PatchFileAsync(context, source, diffPath, target, item.Size, item.MD5, cancellationToken);
-                    if (!string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
-                    {
-                        obsoleteFiles.Add(source);
-                    }
+                    obsoleteFiles.Add(obsolete);
                 }
+            }
+            catch (Exception ex) when (repair is not null && ex is (FileNotFoundException or EndOfStreamException or InvalidDataException or NotSupportedException))
+            {
+                _stepLogger.LogDebug(ex, "Will repair patch target {Path} from the release files.", relativeTarget);
+                repair.Add(new HypergryphVerifyFile { Path = Path.GetRelativePath(context.InstallPath, target), Size = item.Size, MD5 = item.MD5 });
             }
 
             processed++;
@@ -588,6 +628,30 @@ internal sealed class HypergryphInstallStep : PackageStepBase
                 File.Delete(path);
             }
         }
+    }
+
+    private async Task<string?> ApplyV2FileAsync(GameInstallContext context, string stagingPath, string vfsRoot,
+        string target, HypergryphPatchFile item, CancellationToken cancellationToken)
+    {
+        if (await MatchesAsync(context, target, item.Size, item.MD5, cancellationToken))
+        {
+            return null;
+        }
+        if (!string.IsNullOrWhiteSpace(item.LocalPath))
+        {
+            string staged = GetSafePath(stagingPath, item.LocalPath);
+            await ReplaceFileAsync(staged, target, item.Size, item.MD5, context, cancellationToken);
+            return null;
+        }
+        HypergryphPatchDiff? diff = await FindApplicablePatchAsync(context, vfsRoot, item.Patches, cancellationToken);
+        if (diff is null)
+        {
+            throw new InvalidDataException($"No applicable patch was found for {target}.");
+        }
+        string source = GetSafePath(vfsRoot, Path.Combine(diff.BaseFilePath, diff.BaseFile));
+        string diffPath = GetSafePath(stagingPath, Path.Combine("vfs_files", "vfs_patch", diff.PatchPath, diff.Patch));
+        await PatchFileAsync(context, source, diffPath, target, item.Size, item.MD5, cancellationToken);
+        return string.Equals(source, target, StringComparison.OrdinalIgnoreCase) ? null : source;
     }
 
     private async Task<HypergryphPatchDiff?> FindApplicablePatchAsync(
@@ -624,8 +688,8 @@ internal sealed class HypergryphInstallStep : PackageStepBase
         string temporaryPath = target + ".starward_tmp";
         try
         {
-            await using FileStream sourceStream = File.OpenRead(source);
-            await using FileStream diffStream = File.OpenRead(diff);
+            await using (FileStream sourceStream = File.OpenRead(source))
+            await using (FileStream diffStream = File.OpenRead(diff))
             await using (FileStream targetStream = File.Create(temporaryPath))
             {
                 await HPatch.HPatch.PatchAsync(sourceStream, diffStream, targetStream, cancellationToken: cancellationToken);
@@ -675,18 +739,61 @@ internal sealed class HypergryphInstallStep : PackageStepBase
     {
         string directory = HypergryphInstallMetadata.GetDownloadsDirectory(context.InstallPath);
         Directory.CreateDirectory(directory);
+        context.Step = RunnerStep.Verifying;
+        context.ProgressDisplay = ProgressDisplay.Progress;
+        string?[] cached = await _packageCache.FindVerifiedPartsAsync(context.InstallPath, parts, cancellationToken, _borrowedPackages);
+        string[] files = new string[parts.Count];
+        var pending = new List<(HypergryphPackagePart Part, string Path)>();
+        var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string? path in cached)
+        {
+            if (path is not null)
+            {
+                reserved.Add(path);
+            }
+        }
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (cached[i] is string path)
+            {
+                files[i] = path;
+                continue;
+            }
+            HypergryphPackagePart part = parts[i];
+            string destination = Path.Combine(directory, part.GetFileName());
+            // The release may reuse a preload filename for different bytes. Preserve the part we will extract.
+            if (reserved.Contains(destination) || reserved.Contains(destination + "_tmp"))
+            {
+                destination = Path.Combine(directory, Convert.ToHexString(Convert.FromHexString(part.MD5)) + ".package");
+            }
+            reserved.Add(destination);
+            reserved.Add(destination + "_tmp");
+            files[i] = destination;
+            pending.Add((part, destination));
+        }
+        long downloadBytes = pending.Sum(item => item.Part.PackageSize);
+        _stepLogger.LogInformation("Reused {Count} verified Hypergryph package parts ({CachedBytes} bytes); {Pending} parts ({Bytes} bytes) require downloading.",
+            parts.Count - pending.Count, parts.Sum(part => part.PackageSize) - downloadBytes, pending.Count, downloadBytes);
+        context.NetworkTotalBytes = downloadBytes;
+        context.NetworkFinishedBytes = 0;
+        if (pending.Count == 0)
+        {
+            return files;
+        }
         context.Step = RunnerStep.Downloading;
         context.ProgressDisplay = ProgressDisplay.NetworkBytes | ProgressDisplay.NetworkSpeed;
-        context.NetworkTotalBytes = parts.Sum(x => x.PackageSize);
-        context.NetworkFinishedBytes = 0;
-        string[] files = parts.Select(x => Path.Combine(directory, x.GetFileName())).ToArray();
-
         await Parallel.ForEachAsync(
-            parts,
+            pending,
             new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = DownloadConcurrency },
-            (part, token) => new ValueTask(DownloadWithRetryAsync(
-                context, Path.Combine(directory, part.GetFileName()), part.Url, part.PackageSize, part.MD5, token)));
+            (item, token) => new ValueTask(DownloadWithRetryAsync(
+                context, item.Path, item.Part.Url, item.Part.PackageSize, item.Part.MD5, token)));
         return files;
+    }
+
+    private static long GetRemainingPackageBytes(string path, long size)
+    {
+        FileInfo partial = new(path + "_tmp");
+        return partial.Exists && partial.Length < size ? size - partial.Length : size;
     }
 
     private async Task DownloadWithRetryAsync(
@@ -798,7 +905,7 @@ internal sealed class HypergryphInstallStep : PackageStepBase
         }.WriteAsync(context.InstallPath, cancellationToken);
     }
 
-    private static void MoveRootOverlay(string stagingPath, string installPath)
+    private static void MoveRootOverlay(string stagingPath, string installPath, IReadOnlySet<string>? deferred = null)
     {
         string vfsFiles = Path.Combine(stagingPath, "vfs_files");
         foreach (string file in Directory.EnumerateFiles(stagingPath, "*", SearchOption.AllDirectories).ToArray())
@@ -808,11 +915,11 @@ internal sealed class HypergryphInstallStep : PackageStepBase
                 continue;
             }
             string relative = Path.GetRelativePath(stagingPath, file);
-            if (V2ControlFiles.Contains(relative))
+            if (V2ControlFiles.Contains(relative) || deferred?.Contains(relative) == true)
             {
                 continue;
             }
-            string target = GetSafePath(installPath, relative);
+            string target = deferred is null ? GetSafePath(installPath, relative) : GetGameFilePath(installPath, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Move(file, target, true);
         }
@@ -1082,7 +1189,15 @@ internal sealed class HypergryphInstallStep : PackageStepBase
             }
             foreach (string file in files)
             {
-                File.Delete(GetSafePath(installPath, file));
+                string target = GetSafePath(installPath, file);
+                try
+                {
+                    File.Delete(target);
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    // An absent parent also means this obsolete file is already gone.
+                }
             }
             if (string.Equals(listRoot, installPath, StringComparison.OrdinalIgnoreCase))
             {
@@ -1117,10 +1232,16 @@ internal sealed class HypergryphInstallStep : PackageStepBase
         Directory.CreateDirectory(path);
     }
 
-    private static void DeleteDownloadedFiles(IEnumerable<string> files)
+    private void DeleteDownloadedFiles(IEnumerable<string> files)
     {
+        string ownedDirectory = Path.GetFullPath(HypergryphInstallMetadata.GetDownloadsDirectory(_context.InstallPath));
         foreach (string file in files)
         {
+            // Official launcher packages are borrowed in place. Only Starward owns files in its download directory.
+            if (!string.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), ownedDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
             File.Delete(file);
             File.Delete(file + "_tmp");
         }

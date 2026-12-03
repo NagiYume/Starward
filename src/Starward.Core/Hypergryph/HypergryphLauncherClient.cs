@@ -153,6 +153,9 @@ public sealed class HypergryphLauncherClient
     }
 
     public static IReadOnlyList<HypergryphVerifyFile> ReadEndfieldGameFiles(byte[] encrypted)
+        => ReadGameFiles(encrypted, HypergryphGameConstants.EndfieldExeName);
+
+    public static IReadOnlyList<HypergryphVerifyFile> ReadGameFiles(byte[] encrypted, string executableName)
     {
         byte[] decrypted = DecryptLauncherFile(encrypted);
         using StreamReader reader = new(new MemoryStream(decrypted), Encoding.UTF8);
@@ -165,7 +168,7 @@ public sealed class HypergryphLauncherClient
                 continue;
             }
             HypergryphVerifyFile file = JsonSerializer.Deserialize<HypergryphVerifyFile>(line)
-                ?? throw new InvalidDataException("The Endfield game_files manifest contains an empty entry.");
+                ?? throw new InvalidDataException("The game_files manifest contains an empty entry.");
             file.Path = file.Path?.Replace('\\', '/') ?? "";
             string[] segments = file.Path.Split('/');
             if (file.Size < 0 || file.MD5 is not { Length: 32 } || !file.MD5.All(Uri.IsHexDigit)
@@ -174,13 +177,13 @@ public sealed class HypergryphLauncherClient
                 || file.Path.Equals("game_files", StringComparison.OrdinalIgnoreCase)
                 || !paths.Add(file.Path))
             {
-                throw new InvalidDataException($"The Endfield game_files manifest contains an invalid entry: {file.Path}.");
+                throw new InvalidDataException($"The game_files manifest contains an invalid entry: {file.Path}.");
             }
             files.Add(file);
         }
-        if (!paths.Contains(HypergryphGameConstants.EndfieldExeName))
+        if (!paths.Contains(executableName))
         {
-            throw new InvalidDataException("The Endfield game_files manifest does not include the game executable.");
+            throw new InvalidDataException($"The game_files manifest does not include {executableName}.");
         }
         return files;
     }
@@ -188,6 +191,13 @@ public sealed class HypergryphLauncherClient
     public Task<byte[]> GetV2VerifyFilesAsync(HypergryphGamePatch patch, CancellationToken cancellationToken = default)
     {
         return GetVerifiedBytesAsync(patch.V2VerifyFilesUrl, patch.V2VerifyFilesSize, patch.V2VerifyFilesMD5, cancellationToken);
+    }
+
+    public static HypergryphV2VerifyManifest ReadV2VerifyFiles(byte[] encrypted, HypergryphGamePatch patch)
+    {
+        VerifyBytes(encrypted, patch.V2VerifyFilesSize, patch.V2VerifyFilesMD5);
+        return JsonSerializer.Deserialize<HypergryphV2VerifyManifest>(DecryptLauncherFile(encrypted))
+            ?? throw new InvalidDataException("The Hypergryph V2 verify manifest is empty.");
     }
 
     public async Task<string?> GetEndfieldMainResourceIndexAsync(GameId gameId, string installedManifestMD5, CancellationToken cancellationToken)
@@ -241,6 +251,12 @@ public sealed class HypergryphLauncherClient
         using HttpResponseMessage response = await _httpClient.GetAsync(url, cancellationToken);
         response.EnsureSuccessStatusCode();
         byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        VerifyBytes(bytes, size, md5);
+        return bytes;
+    }
+
+    private static void VerifyBytes(byte[] bytes, long size, string md5)
+    {
         if (size > 0 && bytes.LongLength != size)
         {
             throw new InvalidDataException("The Hypergryph file size does not match.");
@@ -250,7 +266,6 @@ public sealed class HypergryphLauncherClient
         {
             throw new InvalidDataException("The Hypergryph file MD5 does not match.");
         }
-        return bytes;
     }
 
     private sealed class HypergryphBatchProxyRequest
