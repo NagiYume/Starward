@@ -116,7 +116,11 @@ internal class PackageStepBase : StepBase
             {
                 _logger.LogInformation("Patch {count} files by hdifffiles.txt.", hdiffFiles.Count);
                 double increase = percentRatio / hdiffFiles.Count;
-                await Parallel.ForEachAsync(hdiffFiles, cancellation, async (item, token) =>
+                await Parallel.ForEachAsync(hdiffFiles, new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = Math.Max(1, _context.PatchParallelism),
+                    CancellationToken = cancellation,
+                }, async (item, token) =>
                 {
                     if (item is null)
                     {
@@ -154,7 +158,11 @@ internal class PackageStepBase : StepBase
             {
                 _logger.LogInformation("Patch {count} files by hdiffmap.json.", diffMapItems.Count);
                 double increase = percentRatio / diffMapItems.Count;
-                await Parallel.ForEachAsync(diffMapItems, cancellation, async (item, token) =>
+                await Parallel.ForEachAsync(diffMapItems, new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = Math.Max(1, _context.PatchParallelism),
+                    CancellationToken = cancellation,
+                }, async (item, token) =>
                 {
                     string source = Path.GetFullPath(Path.Join(_context.InstallPath, item.SourceFileName));
                     string target = Path.GetFullPath(Path.Join(_context.InstallPath, item.TargetFileName));

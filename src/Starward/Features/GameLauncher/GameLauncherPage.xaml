@@ -48,7 +48,7 @@
                 <TextBlock VerticalAlignment="Center"
                            FontSize="16"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           Text="{x:Bind lang:Lang.GameLauncherSettingDialog_DragAndDropImageOrVideoFiles}" />
+                           Text="{x:Bind lang:Lang.GameLauncherSettingDialog_DragAndDropImageOrVideoFiles, Mode=OneTime}" />
             </StackPanel>
         </Border>
 
@@ -122,9 +122,9 @@
                        cu:Effects.Shadow="{StaticResource TextShadow}"
                        FontSize="12"
                        Visibility="{x:Bind InstalledLocateGameEnabled}">
-                <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.InstallGameDialog_Installed}" />
+                <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.InstallGameDialog_Installed, Mode=OneTime}" />
                 <Hyperlink Click="Hyperlink_LocateGame_Click" UnderlineStyle="None">
-                    <Run Foreground="{ThemeResource SystemFillColorCautionBrush}" Text="{x:Bind lang:Lang.InstallGameDialog_LocateGame}" />
+                    <Run Foreground="{ThemeResource SystemFillColorCautionBrush}" Text="{x:Bind lang:Lang.InstallGameDialog_LocateGame, Mode=OneTime}" />
                 </Hyperlink>
             </TextBlock>
 
@@ -136,9 +136,9 @@
                        cu:Effects.Shadow="{StaticResource TextShadow}"
                        FontSize="12"
                        Visibility="{x:Bind IsInstallPathRemovableTipEnabled}">
-                <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.GameLauncherPage_RemovableStorageDeviceNotConnected}" />
+                <Run Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind lang:Lang.GameLauncherPage_RemovableStorageDeviceNotConnected, Mode=OneTime}" />
                 <Hyperlink Click="Hyperlink_LocateGame_Click" UnderlineStyle="None">
-                    <Run Foreground="{ThemeResource SystemFillColorCautionBrush}" Text="{x:Bind lang:Lang.GameLauncherPage_Relocate}" />
+                    <Run Foreground="{ThemeResource SystemFillColorCautionBrush}" Text="{x:Bind lang:Lang.GameLauncherPage_Relocate, Mode=OneTime}" />
                 </Hyperlink>
             </TextBlock>
 
@@ -158,7 +158,7 @@
                               Margin="0,-2,0,-2"
                               VerticalAlignment="Center"
                               VerticalContentAlignment="Center"
-                              Content="{x:Bind lang:Lang.GameLauncherPage_LaunchWithDX11}"
+                              Content="{x:Bind lang:Lang.GameLauncherPage_LaunchWithDX11, Mode=OneTime}"
                               FontSize="12"
                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                               IsChecked="{x:Bind EnableDX11, Mode=TwoWay}"
@@ -178,15 +178,16 @@
                                        FontSize="12"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                        IsTextScaleFactorEnabled="False"
-                                       Text="{x:Bind lang:Lang.GameLauncherPage_LaunchWithDX12}" />
+                                       Text="{x:Bind lang:Lang.GameLauncherPage_LaunchWithDX12, Mode=OneTime}" />
                         </CheckBox>
                         <TextBlock VerticalAlignment="Center"
                                    FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    IsTextScaleFactorEnabled="False">
                             <Hyperlink x:Name="Hyperlink_DX12Intro"
                                        Click="Hyperlink_DX12Intro_Click"
                                        UnderlineStyle="None">
-                                <Run Text="{x:Bind lang:Lang.GameLauncherPage_DetailsGt}" />
+                                <Run Text="{x:Bind lang:Lang.GameLauncherPage_DetailsGt, Mode=OneTime}" />
                             </Hyperlink>
                         </TextBlock>
                     </StackPanel>
@@ -208,7 +209,7 @@
                     <TextBlock FontSize="12"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                IsTextScaleFactorEnabled="False"
-                               Text="{x:Bind I18nDescription}" />
+                               Text="{x:Bind I18nDescription, Mode=OneTime}" />
                 </DataTemplate>
             </ComboBox.ItemTemplate>
         </ComboBox>

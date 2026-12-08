@@ -44,6 +44,7 @@ message GameInstallRequestDTO {
   PassportUserInfoDTO         passport            = 6;
   repeated string             cutscene_block_list = 7;
   google.protobuf.StringValue hard_link_path      = 8;
+  int32                       merge_mode          = 9;
 }
 
 message GameInstallProgressDTO {
@@ -70,6 +71,8 @@ message GameInstallProgressDTO {
 
   int64 network_download_speed = 19;
   int64 remain_time_seconds    = 20;
+
+  int32 merge_mode = 21;
 }
 
 message GameInstallProgressList {
