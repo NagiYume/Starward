@@ -15,14 +15,12 @@ namespace Starward.Features.Gacha.Endfield;
 internal enum EndfieldAkegfVerification
 {
     Unsigned,
-    LegacySignature,
     Example,
     Verified,
     KeyUnknown,
     KeyRevoked,
     KeyInvalid,
     RegistryUnavailable,
-    SignatureVersionMismatch,
     SignatureMismatch,
 }
 
@@ -90,11 +88,7 @@ internal static class EndfieldAkegfSignature
             {
                 return EndfieldAkegfVerification.Verified;
             }
-            // Diagnose old exporters that changed the version after signing.
-            // The legacy payload is never accepted as a valid v1.2 archive.
-            return rsa.VerifyData(GetSignedBytes(archive, versionOverride: "v0.4"), signatureBytes,
-                HashAlgorithmName.SHA256, RSASignaturePadding.Pss)
-                ? EndfieldAkegfVerification.SignatureVersionMismatch : EndfieldAkegfVerification.SignatureMismatch;
+            return EndfieldAkegfVerification.SignatureMismatch;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

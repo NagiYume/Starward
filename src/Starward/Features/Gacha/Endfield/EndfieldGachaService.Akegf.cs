@@ -1,7 +1,9 @@
 using Dapper;
 using Starward.Features.Database;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -35,7 +37,7 @@ internal sealed partial class EndfieldGachaService
 
         var info = new JsonObject
         {
-            ["version"] = "v0.4",
+            ["version"] = "v1.1",
             ["export_app"] = "Starward",
             ["export_timestamp"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         };
@@ -45,6 +47,7 @@ internal sealed partial class EndfieldGachaService
             ["region"] = account.Region == EndfieldGachaRegion.Global ? "global" : "cn",
             ["server_id"] = account.ServerId,
             ["uid"] = account.RoleId,
+            ["account_uid"] = account.AccountUid,
             ["lang"] = "zh-cn",
             ["list"] = rows,
         };
@@ -54,8 +57,7 @@ internal sealed partial class EndfieldGachaService
 
     private static JsonObject CreateAkegfRecord(EndfieldGachaItem record)
     {
-        // The existing cache has no event kind. Expedited character records are known draws.
-        bool isDraw = record.RecordType == "char" && record.IsFree;
+        bool isDraw = record.RecordType is "char" or "weapon";
         var row = new JsonObject { ["kind"] = isDraw ? "draw" : "unknown" };
         AddOptionalText(row, "pool_id", record.PoolId);
         AddOptionalText(row, "item_name", record.ItemName);
@@ -91,7 +93,7 @@ internal sealed partial class EndfieldGachaService
         {
             AddOptionalText(row, "weapon_type", record.ItemType);
         }
-        if (isDraw)
+        if (record.RecordType == "char" && record.IsFree)
         {
             row["is_free"] = true;
         }
@@ -108,5 +110,76 @@ internal sealed partial class EndfieldGachaService
         {
             row[name] = value;
         }
+    }
+
+    internal int ImportAkegfRole(EndfieldAkegfRole role)
+    {
+        EndfieldGachaRegion region = role.Region == "global" ? EndfieldGachaRegion.Global : EndfieldGachaRegion.China;
+        string accountUid = role.AccountUid;
+        string? existingAccountKey = null;
+        using (var lookup = DatabaseService.CreateConnection())
+        {
+            var existing = lookup.QueryFirstOrDefault<EndfieldGachaAccount>(
+                "SELECT AccountKey, Uid AS AccountUid, RoleId, RoleName, ServerId, ServerName, LastSyncTime, Region FROM EndfieldGachaAccount WHERE RoleId = @RoleId AND ServerId = @ServerId AND Region = @Region LIMIT 1;",
+                new { role.Uid, role.Server, Region = region });
+            if (existing is not null)
+            {
+                existingAccountKey = existing.AccountKey;
+                accountUid = existing.AccountUid;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(accountUid))
+        {
+            accountUid = role.Uid;
+        }
+        var account = new EndfieldGachaAccount
+        {
+            AccountUid = role.AccountUid,
+            Region = region,
+            RoleId = role.Uid,
+            ServerId = role.Server,
+            ServerName = region == EndfieldGachaRegion.Global ? role.Server : "中国",
+            LastSyncTime = DateTimeOffset.Now,
+        };
+        account.AccountKey = existingAccountKey ?? (region == EndfieldGachaRegion.Global
+            ? $"global_{account.ServerId}_{account.AccountUid}_{account.RoleId}"
+            : $"{account.AccountUid}_{account.RoleId}");
+
+        List<EndfieldGachaItem> items = role.Records
+            .Where(x => x.Kind == "draw" && (x.RecordType is "char" or "weapon") && x.SeqId is not null)
+            .Select(x => new EndfieldGachaItem
+            {
+                AccountKey = account.AccountKey,
+                RecordType = x.RecordType!,
+                SeqId = x.SeqId!,
+                ItemId = x.ItemId ?? "",
+                ItemName = x.ItemName ?? "",
+                ItemType = x.RecordType == "weapon" ? x.WeaponType ?? "武器" : "干员",
+                Rarity = (int)(x.Rarity ?? 0),
+                IsNew = x.IsNew,
+                IsFree = x.IsFree ?? false,
+                PoolId = x.PoolId ?? "",
+                PoolName = x.Pool ?? "",
+                PoolType = x.PoolType ?? "",
+                GachaTime = x.Timestamp?.ToString(CultureInfo.InvariantCulture) ?? "",
+            }).ToList();
+
+        using var connection = DatabaseService.CreateConnection();
+        using var transaction = connection.BeginTransaction();
+        connection.Execute(
+            """
+            INSERT INTO EndfieldGachaAccount
+            (AccountKey, Uid, RoleId, RoleName, ServerId, ServerName, LastSyncTime, Region)
+            VALUES (@AccountKey, @AccountUid, @RoleId, @RoleName, @ServerId, @ServerName, @LastSyncTime, @Region)
+            ON CONFLICT(AccountKey) DO UPDATE SET LastSyncTime = MAX(LastSyncTime, excluded.LastSyncTime);
+            """, account, transaction);
+        int inserted = connection.Execute(
+            """
+            INSERT OR IGNORE INTO EndfieldGachaItem
+            (AccountKey, RecordType, SeqId, ItemId, ItemName, ItemType, Rarity, IsNew, IsFree, PoolId, PoolName, PoolType, GachaTime)
+            VALUES (@AccountKey, @RecordType, @SeqId, @ItemId, @ItemName, @ItemType, @Rarity, @IsNew, @IsFree, @PoolId, @PoolName, @PoolType, @GachaTime);
+            """, items, transaction);
+        transaction.Commit();
+        return inserted;
     }
 }

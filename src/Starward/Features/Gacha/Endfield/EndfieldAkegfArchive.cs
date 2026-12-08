@@ -14,6 +14,13 @@ internal sealed record EndfieldAkegfArchive(string Version, List<EndfieldAkegfRo
 {
     public bool IsVerified => Verification == EndfieldAkegfVerification.Verified;
 
+    public bool CanImport => Version switch
+    {
+        "v1.1" => true,
+        "v1.2" => IsVerified,
+        _ => false,
+    };
+
     private const long MinTimestamp = 1_000_000_000_000;
     private const long MaxTimestamp = 9_999_999_999_999;
 
@@ -25,9 +32,9 @@ internal sealed record EndfieldAkegfArchive(string Version, List<EndfieldAkegfRo
         CheckMembers(root, "info", "endfield");
         JsonElement info = Require(root, "info", JsonValueKind.Object);
         string version = ReadText(info, "version") ?? throw Invalid("缺少版本号。");
-        if (version is not ("v0.4" or "v1.1" or "v1.2"))
+        if (version is not ("v1.1" or "v1.2"))
         {
-            throw Invalid("支持 AKEGF v0.4、v1.1 和 v1.2。");
+            throw Invalid("支持 AKEGF v1.1 和 v1.2。");
         }
         CheckMembers(info, "version", "export_app", "export_app_version", "export_timestamp", "export_provider", "rsa_signature");
         _ = ReadText(info, "export_app");
@@ -46,13 +53,13 @@ internal sealed record EndfieldAkegfArchive(string Version, List<EndfieldAkegfRo
             string region = ReadText(group, "region") ?? "cn";
             string server = ReadText(group, "server_id") ?? (region == "cn" ? "1" : throw Invalid("国际服分组缺少服务器 ID。"));
             string uid = ReadText(group, "uid") ?? throw Invalid("角色分组缺少 UID。");
-            _ = ReadText(group, "account_uid");
+            string accountUid = ReadText(group, "account_uid") ?? "";
             _ = ReadText(group, "lang");
             if (region is not ("cn" or "global") || !roleKeys.Add((region, server, uid)))
             {
                 throw Invalid("角色分组的区服无效或重复。");
             }
-            roles.Add(new EndfieldAkegfRole(region, server, uid,
+            roles.Add(new EndfieldAkegfRole(region, server, uid, accountUid,
                 ReadRecords(Require(group, "list", JsonValueKind.Array), cancellationToken)));
         }
         if (roles.Count == 0)
@@ -64,7 +71,7 @@ internal sealed record EndfieldAkegfArchive(string Version, List<EndfieldAkegfRo
             (_, null) => EndfieldAkegfVerification.Unsigned,
             ("v1.2", "akegf-example") => EndfieldAkegfVerification.Example,
             ("v1.2", _) => await EndfieldAkegfSignature.VerifyAsync(root, provider, signature!, cancellationToken),
-            _ => EndfieldAkegfVerification.LegacySignature,
+            _ => EndfieldAkegfVerification.Unsigned,
         };
         return new EndfieldAkegfArchive(version, roles, verification);
     }
@@ -88,9 +95,9 @@ internal sealed record EndfieldAkegfArchive(string Version, List<EndfieldAkegfRo
             string? seqIdSource = ReadText(row, "seq_id_source");
             string? weaponType = ReadText(row, "weapon_type");
             bool? isFree = ReadBoolean(row, "is_free");
-            _ = ReadBoolean(row, "is_new");
-            _ = ReadText(row, "item_id");
-            _ = ReadText(row, "pool_type");
+            string? itemId = ReadText(row, "item_id");
+            string? poolType = ReadText(row, "pool_type");
+            bool isNew = ReadBoolean(row, "is_new") ?? false;
             string? poolName = ReadText(row, "pool_name");
             string? nameText = ReadText(row, "name_text");
             string? giftLabel = ReadText(row, "gift_reward_label");
@@ -110,8 +117,8 @@ internal sealed record EndfieldAkegfArchive(string Version, List<EndfieldAkegfRo
             {
                 throw Invalid("抽取流水缺少卡池、获得物、星级或时间。");
             }
-            records.Add(new EndfieldAkegfRecord(kind, type, seqId, itemName ?? nameText, poolName ?? poolId,
-                stars, timestamp, isFree, giftLabel));
+            records.Add(new EndfieldAkegfRecord(kind, type, seqId, itemId, itemName ?? nameText, poolId,
+                poolName ?? poolId, poolType, weaponType, stars, timestamp, isFree, isNew, giftLabel));
         }
         return records;
     }
@@ -200,13 +207,15 @@ internal sealed record EndfieldAkegfArchive(string Version, List<EndfieldAkegfRo
     private static InvalidDataException Invalid(string message) => new(message);
 }
 
-internal sealed record EndfieldAkegfRole(string Region, string Server, string Uid, List<EndfieldAkegfRecord> Records)
+internal sealed record EndfieldAkegfRole(string Region, string Server, string Uid, string AccountUid,
+    List<EndfieldAkegfRecord> Records)
 {
     public override string ToString() => $"{(Region == "cn" ? "国服" : "国际服")} · 服务器 {Server} · UID {Uid}";
 }
 
-internal sealed record EndfieldAkegfRecord(string Kind, string? RecordType, string? SeqId, string? ItemName,
-    string? Pool, long? Rarity, long? Timestamp, bool? IsFree, string? GiftLabel)
+internal sealed record EndfieldAkegfRecord(string Kind, string? RecordType, string? SeqId, string? ItemId,
+    string? ItemName, string? PoolId, string? Pool, string? PoolType, string? WeaponType, long? Rarity, long? Timestamp,
+    bool? IsFree, bool IsNew, string? GiftLabel)
 {
     public override string ToString()
     {

@@ -57,18 +57,31 @@ public sealed partial class EndfieldGachaPage
             }
             CancellationToken cancellation = UnloadCancellationToken;
             StatusSeverity = InfoBarSeverity.Informational;
-            StatusText = "正在读取 AKEGF 档案并检查签名。";
+            StatusText = "正在读取 AKEGF 档案并检查格式和签名。";
             IsStatusOpen = true;
             byte[] bytes = await File.ReadAllBytesAsync(path, cancellation);
             using var stream = new MemoryStream(bytes, writable: false);
             EndfieldAkegfArchive archive = await EndfieldAkegfArchive.ReadAsync(stream, cancellation);
-            if (import && archive.IsVerified)
+            if (import && archive.CanImport)
             {
-                await SaveVerifiedAkegfAsync(bytes, cancellation);
+                await SaveImportedAkegfAsync(bytes, cancellation);
             }
             cancellation.ThrowIfCancellationRequested();
             IsStatusOpen = false;
-            await ShowAkegfArchiveAsync(archive);
+            EndfieldAkegfRole? importedRole = await ShowAkegfArchiveAsync(archive);
+            if (importedRole is not null)
+            {
+                int added = _service.ImportAkegfRole(importedRole);
+                EndfieldGachaRegion importedRegion = importedRole.Region == "global"
+                    ? EndfieldGachaRegion.Global : EndfieldGachaRegion.China;
+                LoadAccounts();
+                SelectedAccount = Accounts.FirstOrDefault(x => x.Region == importedRegion
+                    && x.RoleId == importedRole.Uid && x.ServerId == importedRole.Server);
+                LoadSelectedAccount();
+                StatusSeverity = InfoBarSeverity.Success;
+                StatusText = $"AKEGF {archive.Version} 导入完成，新增 {added} 条记录，重复记录已忽略。";
+                IsStatusOpen = true;
+            }
         }
         catch (OperationCanceledException)
         {
@@ -122,7 +135,7 @@ public sealed partial class EndfieldGachaPage
             ? archives[choices.SelectedIndex].FullName : null;
     }
 
-    private static async Task SaveVerifiedAkegfAsync(byte[] bytes, CancellationToken cancellationToken)
+    private static async Task SaveImportedAkegfAsync(byte[] bytes, CancellationToken cancellationToken)
     {
         string folder = AkegfArchiveFolder;
         string file = Path.Combine(folder, $"{Convert.ToHexStringLower(SHA256.HashData(bytes))}.json");
@@ -144,7 +157,7 @@ public sealed partial class EndfieldGachaPage
         }
     }
 
-    private async Task ShowAkegfArchiveAsync(EndfieldAkegfArchive archive)
+    private async Task<EndfieldAkegfRole?> ShowAkegfArchiveAsync(EndfieldAkegfArchive archive)
     {
         var roles = new ComboBox
         {
@@ -167,14 +180,12 @@ public sealed partial class EndfieldGachaPage
         string verification = archive.Verification switch
         {
             EndfieldAkegfVerification.Verified => "已验签 · 已保存至本地档案",
-            EndfieldAkegfVerification.SignatureVersionMismatch => "验签失败 · 签名对应 v0.4，档案声明为 v1.2",
             EndfieldAkegfVerification.SignatureMismatch => "验签失败 · 签名与档案内容不匹配",
             EndfieldAkegfVerification.KeyUnknown => "验签失败 · 公钥未登记",
             EndfieldAkegfVerification.KeyRevoked => "验签失败 · 公钥已撤销",
             EndfieldAkegfVerification.KeyInvalid => "验签失败 · 公钥资料无效",
             EndfieldAkegfVerification.RegistryUnavailable => "未验证 · 公钥目录暂不可用",
             EndfieldAkegfVerification.Example => "官方示例",
-            EndfieldAkegfVerification.LegacySignature => "未验证 · 旧版签名",
             _ => "未验证 · 无签名",
         };
         var content = new StackPanel
@@ -192,6 +203,15 @@ public sealed partial class EndfieldGachaPage
                 roles,
                 summary,
                 records,
+                new TextBlock
+                {
+                    Text = archive.Version == "v1.1"
+                        ? "v1.1 无签名，可合并到本地。"
+                        : archive.IsVerified
+                            ? "v1.2 已验签，可合并到本地。"
+                            : "v1.2 需要通过签名验证后才能合并到本地。",
+                    TextWrapping = TextWrapping.Wrap,
+                },
                 new HyperlinkButton { Content = "AKEGF 格式说明", NavigateUri = AkegfSpecification },
             },
         };
@@ -199,11 +219,13 @@ public sealed partial class EndfieldGachaPage
         {
             Title = "AKEGF 档案",
             Content = content,
+            PrimaryButtonText = archive.CanImport ? "合并到本地" : null,
             CloseButtonText = "关闭",
-            DefaultButton = ContentDialogButton.Close,
+            DefaultButton = archive.CanImport ? ContentDialogButton.Primary : ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        await dialog.ShowAsync();
+        ContentDialogResult result = await dialog.ShowAsync();
+        return result == ContentDialogResult.Primary ? roles.SelectedItem as EndfieldAkegfRole : null;
     }
 
     [RelayCommand]
@@ -236,7 +258,7 @@ public sealed partial class EndfieldGachaPage
                 File.Delete(temporary);
             }
             StatusSeverity = InfoBarSeverity.Success;
-            StatusText = "已导出未签名的 AKEGF v0.4。";
+            StatusText = "已导出未签名的 AKEGF v1.1。";
             IsStatusOpen = true;
         }
         catch (Exception error)
