@@ -299,6 +299,8 @@ internal static class DatabaseService
         Sql_v24,
         Sql_v25,
         Sql_v26,
+        Sql_v27,
+        Sql_v28,
     ];
 
 
@@ -1366,6 +1368,87 @@ internal static class DatabaseService
         BEGIN TRANSACTION;
         ALTER TABLE EndfieldGachaAccount ADD COLUMN Region INTEGER NOT NULL DEFAULT 0;
         PRAGMA USER_VERSION = 26;
+        COMMIT TRANSACTION;
+        """;
+
+    private const string Sql_v27 = """
+        BEGIN TRANSACTION;
+
+        ALTER TABLE EndfieldGachaItem ADD COLUMN IsSyntheticSeqId INTEGER NOT NULL DEFAULT 0;
+
+        CREATE TEMP TABLE EndfieldGachaAccountKeyMigration
+        (
+            OldAccountKey TEXT PRIMARY KEY,
+            NewAccountKey TEXT NOT NULL
+        );
+        INSERT INTO EndfieldGachaAccountKeyMigration (OldAccountKey, NewAccountKey)
+        SELECT AccountKey, RoleId FROM EndfieldGachaAccount;
+
+        INSERT OR IGNORE INTO EndfieldGachaItem
+        (AccountKey, RecordType, SeqId, ItemId, ItemName, ItemType, Rarity, IsNew, IsFree, PoolId, PoolName, PoolType, GachaTime, IsSyntheticSeqId)
+        SELECT keys.NewAccountKey, item.RecordType, item.SeqId, item.ItemId, item.ItemName, item.ItemType, item.Rarity,
+               item.IsNew, item.IsFree, item.PoolId, item.PoolName, item.PoolType, item.GachaTime, item.IsSyntheticSeqId
+        FROM EndfieldGachaItem item
+        JOIN EndfieldGachaAccountKeyMigration keys ON keys.OldAccountKey = item.AccountKey
+        WHERE keys.OldAccountKey <> keys.NewAccountKey;
+
+        INSERT INTO EndfieldGachaAuth (AccountKey, LoginToken, UpdateTime)
+        SELECT keys.NewAccountKey, auth.LoginToken, auth.UpdateTime
+        FROM EndfieldGachaAuth auth
+        JOIN EndfieldGachaAccountKeyMigration keys ON keys.OldAccountKey = auth.AccountKey
+        WHERE keys.OldAccountKey <> keys.NewAccountKey
+        ON CONFLICT(AccountKey) DO UPDATE SET
+            LoginToken = CASE WHEN excluded.UpdateTime > EndfieldGachaAuth.UpdateTime THEN excluded.LoginToken ELSE EndfieldGachaAuth.LoginToken END,
+            UpdateTime = MAX(EndfieldGachaAuth.UpdateTime, excluded.UpdateTime);
+
+        INSERT OR IGNORE INTO EndfieldAccountRecord
+        (AccountKey, RecordType, Id, Category, TypeName, Title, Subtitle, Detail, Icon, Timestamp, Amount, HasAmount, CountValue)
+        SELECT keys.NewAccountKey, record.RecordType, record.Id, record.Category, record.TypeName, record.Title,
+               record.Subtitle, record.Detail, record.Icon, record.Timestamp, record.Amount, record.HasAmount, record.CountValue
+        FROM EndfieldAccountRecord record
+        JOIN EndfieldGachaAccountKeyMigration keys ON keys.OldAccountKey = record.AccountKey
+        WHERE keys.OldAccountKey <> keys.NewAccountKey;
+
+        INSERT INTO EndfieldAccountRecordSync (AccountKey, UpdateTime)
+        SELECT keys.NewAccountKey, sync.UpdateTime
+        FROM EndfieldAccountRecordSync sync
+        JOIN EndfieldGachaAccountKeyMigration keys ON keys.OldAccountKey = sync.AccountKey
+        WHERE keys.OldAccountKey <> keys.NewAccountKey
+        ON CONFLICT(AccountKey) DO UPDATE SET UpdateTime = MAX(EndfieldAccountRecordSync.UpdateTime, excluded.UpdateTime);
+
+        INSERT INTO EndfieldGachaAccount (AccountKey, Uid, RoleId, RoleName, ServerId, ServerName, LastSyncTime, Region)
+        SELECT keys.NewAccountKey, account.Uid, account.RoleId, account.RoleName, account.ServerId, account.ServerName, account.LastSyncTime, account.Region
+        FROM EndfieldGachaAccount account
+        JOIN EndfieldGachaAccountKeyMigration keys ON keys.OldAccountKey = account.AccountKey
+        WHERE keys.OldAccountKey <> keys.NewAccountKey
+        ON CONFLICT(AccountKey) DO UPDATE SET
+            Uid = excluded.Uid,
+            RoleName = COALESCE(excluded.RoleName, EndfieldGachaAccount.RoleName),
+            ServerId = excluded.ServerId,
+            ServerName = excluded.ServerName,
+            LastSyncTime = MAX(EndfieldGachaAccount.LastSyncTime, excluded.LastSyncTime),
+            Region = excluded.Region;
+
+        DELETE FROM EndfieldGachaItem WHERE AccountKey IN
+            (SELECT OldAccountKey FROM EndfieldGachaAccountKeyMigration WHERE OldAccountKey <> NewAccountKey);
+        DELETE FROM EndfieldGachaAuth WHERE AccountKey IN
+            (SELECT OldAccountKey FROM EndfieldGachaAccountKeyMigration WHERE OldAccountKey <> NewAccountKey);
+        DELETE FROM EndfieldAccountRecord WHERE AccountKey IN
+            (SELECT OldAccountKey FROM EndfieldGachaAccountKeyMigration WHERE OldAccountKey <> NewAccountKey);
+        DELETE FROM EndfieldAccountRecordSync WHERE AccountKey IN
+            (SELECT OldAccountKey FROM EndfieldGachaAccountKeyMigration WHERE OldAccountKey <> NewAccountKey);
+        DELETE FROM EndfieldGachaAccount WHERE AccountKey IN
+            (SELECT OldAccountKey FROM EndfieldGachaAccountKeyMigration WHERE OldAccountKey <> NewAccountKey);
+
+        DROP TABLE EndfieldGachaAccountKeyMigration;
+        PRAGMA USER_VERSION = 27;
+        COMMIT TRANSACTION;
+        """;
+
+    private const string Sql_v28 = """
+        BEGIN TRANSACTION;
+        ALTER TABLE EndfieldGachaInfo ADD COLUMN ItemName TEXT;
+        PRAGMA USER_VERSION = 28;
         COMMIT TRANSACTION;
         """;
 

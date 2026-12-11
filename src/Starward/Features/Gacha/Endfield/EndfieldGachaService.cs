@@ -342,7 +342,7 @@ internal sealed partial class EndfieldGachaService
         string serverName = GetString(role, "serverName");
         return new EndfieldGachaAccount
         {
-            AccountKey = region == EndfieldGachaRegion.Global ? $"global_{serverId}_{accountUid}_{roleId}" : $"{accountUid}_{roleId}",
+            AccountKey = roleId,
             AccountUid = accountUid,
             Region = region,
             RoleId = roleId,

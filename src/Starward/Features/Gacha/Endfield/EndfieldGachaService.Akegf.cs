@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -85,7 +87,10 @@ internal sealed partial class EndfieldGachaService
         {
             row["record_type"] = record.RecordType;
         }
-        AddOptionalText(row, "seq_id", record.SeqId);
+        if (!record.IsSyntheticSeqId)
+        {
+            AddOptionalText(row, "seq_id", record.SeqId);
+        }
         AddOptionalText(row, "item_id", record.ItemId);
         AddOptionalText(row, "pool_name", record.PoolName);
         AddOptionalText(row, "pool_type", record.PoolType);
@@ -121,48 +126,65 @@ internal sealed partial class EndfieldGachaService
         {
             var existing = lookup.QueryFirstOrDefault<EndfieldGachaAccount>(
                 "SELECT AccountKey, Uid AS AccountUid, RoleId, RoleName, ServerId, ServerName, LastSyncTime, Region FROM EndfieldGachaAccount WHERE RoleId = @RoleId AND ServerId = @ServerId AND Region = @Region LIMIT 1;",
-                new { role.Uid, role.Server, Region = region });
+                new { RoleId = role.Uid, ServerId = role.Server, Region = region });
             if (existing is not null)
             {
                 existingAccountKey = existing.AccountKey;
                 accountUid = existing.AccountUid;
             }
         }
-        if (string.IsNullOrWhiteSpace(accountUid))
-        {
-            accountUid = role.Uid;
-        }
         var account = new EndfieldGachaAccount
         {
-            AccountUid = role.AccountUid,
+            AccountUid = accountUid,
             Region = region,
             RoleId = role.Uid,
             ServerId = role.Server,
             ServerName = region == EndfieldGachaRegion.Global ? role.Server : "中国",
             LastSyncTime = DateTimeOffset.Now,
         };
-        account.AccountKey = existingAccountKey ?? (region == EndfieldGachaRegion.Global
-            ? $"global_{account.ServerId}_{account.AccountUid}_{account.RoleId}"
-            : $"{account.AccountUid}_{account.RoleId}");
+        account.AccountKey = existingAccountKey ?? account.RoleId;
 
-        List<EndfieldGachaItem> items = role.Records
-            .Where(x => x.Kind == "draw" && (x.RecordType is "char" or "weapon") && x.SeqId is not null)
-            .Select(x => new EndfieldGachaItem
+        Dictionary<string, int> existingDraws = GetDrawIdentityCounts(account.AccountKey);
+        var syntheticSeqIds = new Dictionary<string, int>(StringComparer.Ordinal);
+        var items = new List<EndfieldGachaItem>();
+        foreach (EndfieldAkegfRecord record in role.Records.Where(x =>
+            x.Kind == "draw" && (x.RecordType is "char" or "weapon")))
+        {
+            bool synthetic = record.SeqId is null;
+            string seqId;
+            if (synthetic)
+            {
+                string identity = GetDrawIdentity(record.RecordType!, record.PoolId, record.ItemName,
+                    record.Rarity, record.Timestamp, record.IsFree ?? false);
+                if (existingDraws.GetValueOrDefault(identity) is int existingCount && existingCount > 0)
+                {
+                    existingDraws[identity] = existingCount - 1;
+                    continue;
+                }
+                seqId = CreateSyntheticSeqId(identity, syntheticSeqIds);
+            }
+            else
+            {
+                seqId = record.SeqId!;
+            }
+            items.Add(new EndfieldGachaItem
             {
                 AccountKey = account.AccountKey,
-                RecordType = x.RecordType!,
-                SeqId = x.SeqId!,
-                ItemId = x.ItemId ?? "",
-                ItemName = x.ItemName ?? "",
-                ItemType = x.RecordType == "weapon" ? x.WeaponType ?? "武器" : "干员",
-                Rarity = (int)(x.Rarity ?? 0),
-                IsNew = x.IsNew,
-                IsFree = x.IsFree ?? false,
-                PoolId = x.PoolId ?? "",
-                PoolName = x.Pool ?? "",
-                PoolType = x.PoolType ?? "",
-                GachaTime = x.Timestamp?.ToString(CultureInfo.InvariantCulture) ?? "",
-            }).ToList();
+                RecordType = record.RecordType!,
+                SeqId = seqId,
+                IsSyntheticSeqId = synthetic,
+                ItemId = record.ItemId ?? "",
+                ItemName = record.ItemName ?? "",
+                ItemType = record.RecordType == "weapon" ? record.WeaponType ?? "武器" : "干员",
+                Rarity = (int)(record.Rarity ?? 0),
+                IsNew = record.IsNew,
+                IsFree = record.IsFree ?? false,
+                PoolId = record.PoolId ?? "",
+                PoolName = record.Pool ?? "",
+                PoolType = record.PoolType ?? "",
+                GachaTime = record.Timestamp?.ToString(CultureInfo.InvariantCulture) ?? "",
+            });
+        }
 
         using var connection = DatabaseService.CreateConnection();
         using var transaction = connection.BeginTransaction();
@@ -176,10 +198,37 @@ internal sealed partial class EndfieldGachaService
         int inserted = connection.Execute(
             """
             INSERT OR IGNORE INTO EndfieldGachaItem
-            (AccountKey, RecordType, SeqId, ItemId, ItemName, ItemType, Rarity, IsNew, IsFree, PoolId, PoolName, PoolType, GachaTime)
-            VALUES (@AccountKey, @RecordType, @SeqId, @ItemId, @ItemName, @ItemType, @Rarity, @IsNew, @IsFree, @PoolId, @PoolName, @PoolType, @GachaTime);
+            (AccountKey, RecordType, SeqId, ItemId, ItemName, ItemType, Rarity, IsNew, IsFree, PoolId, PoolName, PoolType, GachaTime, IsSyntheticSeqId)
+            VALUES (@AccountKey, @RecordType, @SeqId, @ItemId, @ItemName, @ItemType, @Rarity, @IsNew, @IsFree, @PoolId, @PoolName, @PoolType, @GachaTime, @IsSyntheticSeqId);
             """, items, transaction);
+        ResolveMissingCharacterIds(connection, transaction);
         transaction.Commit();
         return inserted;
+    }
+
+    private Dictionary<string, int> GetDrawIdentityCounts(string accountKey)
+    {
+        using var connection = DatabaseService.CreateConnection();
+        return connection.Query<EndfieldGachaItem>(
+                "SELECT RecordType, PoolId, ItemName, Rarity, GachaTime, IsFree FROM EndfieldGachaItem WHERE AccountKey = @accountKey;",
+                new { accountKey })
+            .GroupBy(item => GetDrawIdentity(item.RecordType, item.PoolId, item.ItemName,
+                item.Rarity, ParseTimestamp(item.GachaTime), item.IsFree), StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+    }
+
+    private static long? ParseTimestamp(string value) =>
+        long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out long timestamp) ? timestamp : null;
+
+    private static string GetDrawIdentity(string recordType, string? poolId, string? itemName, long? rarity,
+        long? timestamp, bool isFree) => string.Join('\0', recordType, poolId, itemName,
+            rarity?.ToString(CultureInfo.InvariantCulture), timestamp?.ToString(CultureInfo.InvariantCulture), isFree);
+
+    private static string CreateSyntheticSeqId(string identity, Dictionary<string, int> occurrences)
+    {
+        int occurrence = occurrences.GetValueOrDefault(identity);
+        occurrences[identity] = occurrence + 1;
+        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes($"{identity}\0{occurrence}"));
+        return $"akegf:{Convert.ToHexStringLower(bytes)}";
     }
 }

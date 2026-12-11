@@ -50,6 +50,8 @@ public sealed class EndfieldGachaItem
 
     public string SeqId { get; set; } = "";
 
+    public bool IsSyntheticSeqId { get; set; }
+
     public string ItemId { get; set; } = "";
 
     public string ItemName { get; set; } = "";

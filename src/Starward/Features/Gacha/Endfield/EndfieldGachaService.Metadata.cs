@@ -2,6 +2,7 @@ using Dapper;
 using Starward.Features.Database;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
@@ -30,27 +31,36 @@ internal sealed partial class EndfieldGachaService
             using var connection = DatabaseService.CreateConnection();
             int cachedItemCount = connection.QueryFirst<int>(
                 "SELECT COUNT(*) FROM EndfieldGachaInfo WHERE RecordType = 'weapon';");
+            int cachedCharacterCount = connection.QueryFirst<int>(
+                "SELECT COUNT(*) FROM EndfieldGachaInfo WHERE RecordType = 'char';");
             string cachedVersion = DatabaseService.GetValue<string>(GachaInfoVersionKey, out _) ?? "";
-            if (cachedItemCount > 0 && string.Equals(cachedVersion, version, StringComparison.Ordinal))
+            if (cachedItemCount > 0 && cachedCharacterCount > 0
+                && string.Equals(cachedVersion, version, StringComparison.Ordinal))
             {
-                return false;
+                return ResolveMissingCharacterIds(connection) > 0;
             }
 
             string itemTableUrl = $"{AkeDataBaseUrl}/{tableCfgPath.Trim('/')}/ItemTable.json";
+            string characterTableUrl = $"{AkeDataBaseUrl}/{tableCfgPath.Trim('/')}/CharacterTable.json";
+            string chineseTextTableUrl = $"{AkeDataBaseUrl}/{tableCfgPath.Trim('/')}/I18nTextTable_CN.json";
             using JsonDocument itemTable = await GetJsonAsync(itemTableUrl, cancellationToken);
-            List<EndfieldGachaInfo> infoList = ParseWeaponInfo(itemTable.RootElement);
-            if (infoList.Count == 0)
+            using JsonDocument characterTable = await GetJsonAsync(characterTableUrl, cancellationToken);
+            using JsonDocument chineseTextTable = await GetJsonAsync(chineseTextTableUrl, cancellationToken);
+            List<EndfieldGachaInfo> weaponInfo = ParseWeaponInfo(itemTable.RootElement);
+            List<EndfieldGachaInfo> characterInfo = ParseCharacterInfo(characterTable.RootElement, chineseTextTable.RootElement);
+            if (weaponInfo.Count == 0 || characterInfo.Count == 0)
             {
-                throw new InvalidOperationException("终末地武器图标元数据为空。");
+                throw new InvalidOperationException("终末地角色或武器图标元数据为空。");
             }
 
             using var transaction = connection.BeginTransaction();
-            connection.Execute("DELETE FROM EndfieldGachaInfo WHERE RecordType = 'weapon';", transaction: transaction);
+            connection.Execute("DELETE FROM EndfieldGachaInfo;", transaction: transaction);
             connection.Execute(
                 """
-                INSERT INTO EndfieldGachaInfo (RecordType, ItemId, IconId, Icon)
-                VALUES (@RecordType, @ItemId, @IconId, @Icon);
-                """, infoList, transaction);
+                INSERT INTO EndfieldGachaInfo (RecordType, ItemId, IconId, Icon, ItemName)
+                VALUES (@RecordType, @ItemId, @IconId, @Icon, @ItemName);
+                """, weaponInfo.Concat(characterInfo), transaction);
+            ResolveMissingCharacterIds(connection, transaction);
             transaction.Commit();
             DatabaseService.SetValue(GachaInfoVersionKey, version);
             return true;
@@ -135,9 +145,81 @@ internal sealed partial class EndfieldGachaService
                 ItemId = itemId,
                 IconId = iconId,
                 Icon = $"{WeaponIconBaseUrl}{Uri.EscapeDataString(iconId)}.png",
+                ItemName = "",
             });
         }
         return result;
+    }
+
+    private static List<EndfieldGachaInfo> ParseCharacterInfo(JsonElement characterTable, JsonElement chineseTextTable)
+    {
+        if (characterTable.ValueKind != JsonValueKind.Object || chineseTextTable.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidOperationException("终末地角色名称元数据格式无效。");
+        }
+        var result = new List<EndfieldGachaInfo>();
+        foreach (JsonProperty property in characterTable.EnumerateObject())
+        {
+            if (!property.Name.StartsWith("chr_", StringComparison.Ordinal) || property.Value.ValueKind != JsonValueKind.Object
+                || !property.Value.TryGetProperty("name", out JsonElement nameReference))
+            {
+                continue;
+            }
+            string name = ResolveCharacterName(nameReference, chineseTextTable);
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+            result.Add(new EndfieldGachaInfo
+            {
+                RecordType = "char",
+                ItemId = property.Name,
+                IconId = property.Name,
+                Icon = $"{CharacterIconBaseUrl}{Uri.EscapeDataString(property.Name)}.png",
+                ItemName = name,
+            });
+        }
+        return result;
+    }
+
+    private static string ResolveCharacterName(JsonElement nameReference, JsonElement chineseTextTable)
+    {
+        if (nameReference.ValueKind == JsonValueKind.String)
+        {
+            return nameReference.GetString() ?? "";
+        }
+        if (nameReference.ValueKind != JsonValueKind.Object)
+        {
+            return "";
+        }
+        if (nameReference.TryGetProperty("text", out JsonElement text) && text.ValueKind == JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(text.GetString()))
+        {
+            return text.GetString()!;
+        }
+        if (!nameReference.TryGetProperty("id", out JsonElement id))
+        {
+            return "";
+        }
+        string key = id.GetRawText();
+        return chineseTextTable.TryGetProperty(key, out JsonElement localized) && localized.ValueKind == JsonValueKind.String
+            ? localized.GetString() ?? ""
+            : "";
+    }
+
+    private static int ResolveMissingCharacterIds(System.Data.IDbConnection connection, System.Data.IDbTransaction? transaction = null)
+    {
+        return connection.Execute(
+            """
+            UPDATE EndfieldGachaItem
+            SET ItemId = (
+                SELECT info.ItemId FROM EndfieldGachaInfo info
+                WHERE info.RecordType = 'char' AND info.ItemName = EndfieldGachaItem.ItemName
+            )
+            WHERE RecordType = 'char' AND (ItemId IS NULL OR ItemId = '')
+              AND (SELECT COUNT(*) FROM EndfieldGachaInfo info
+                   WHERE info.RecordType = 'char' AND info.ItemName = EndfieldGachaItem.ItemName) = 1;
+            """, transaction: transaction);
     }
 
     private sealed class EndfieldGachaInfo
@@ -149,5 +231,7 @@ internal sealed partial class EndfieldGachaService
         public string IconId { get; set; } = "";
 
         public string Icon { get; set; } = "";
+
+        public string ItemName { get; set; } = "";
     }
 }
