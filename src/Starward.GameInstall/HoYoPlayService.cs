@@ -1,4 +1,5 @@
 ﻿using Starward.Core.Hypergryph;
+using Starward.Core.SilverPalace;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Starward.Core;
@@ -131,6 +132,10 @@ public class HoYoPlayService
 
     public LauncherConfig? GetLauncherConfig(GameId gameId)
     {
+        if (gameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            return new LauncherConfig(SilverPalaceGame.LauncherId, 0, 0, ServerRegion.SilverPalace);
+        }
         if (HypergryphGameConstants.IsHypergryphGame(gameId.GameBiz))
         {
             var profile = HypergryphGameConstants.GetGameProfile(gameId);
@@ -186,7 +191,7 @@ public class HoYoPlayService
     public async Task UpdateLauncherClientMapAsync(IEnumerable<LauncherConfig> launcherConfigs, CancellationToken cancellation = default)
     {
         List<(GameId GameId, IHoYoPlayClient Client)> list = new();
-        await Parallel.ForEachAsync(launcherConfigs, cancellation, async (config, token) =>
+        await Parallel.ForEachAsync(launcherConfigs.Where(config => config.Id != SilverPalaceGame.LauncherId), cancellation, async (config, token) =>
         {
             IHoYoPlayClient client = CreateClient(config);
             List<GameInfo> games = await client.GetGameInfoAsync(cancellation).ConfigureAwait(false);
@@ -223,6 +228,10 @@ public class HoYoPlayService
     /// </summary>
     public async Task<List<GameInfo>> GetGameInfosAsync(LauncherConfig launcherConfig, CancellationToken cancellation = default)
     {
+        if (launcherConfig.Id == SilverPalaceGame.LauncherId)
+        {
+            return [SilverPalaceGame.CreateGameInfo()];
+        }
         if (IsHypergryphLauncher(launcherConfig))
         {
             return await CreateClient(launcherConfig).GetGameInfoAsync(cancellation).ConfigureAwait(false);
@@ -262,6 +271,10 @@ public class HoYoPlayService
     /// </summary>
     public async Task<GameInfo?> GetGameInfoAsync(GameId gameId, CancellationToken cancellation = default)
     {
+        if (gameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            return SilverPalaceGame.CreateGameInfo();
+        }
         if (HypergryphGameConstants.IsHypergryphGame(gameId.GameBiz))
         {
             return await ((HypergryphGameClient)GetClient(gameId)).GetGameInfoAsync(gameId, cancellation).ConfigureAwait(false);
@@ -281,6 +294,10 @@ public class HoYoPlayService
 
     public GameInfo? GetCachedGameInfo(GameId gameId)
     {
+        if (gameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            return SilverPalaceGame.CreateGameInfo();
+        }
         if (HypergryphGameConstants.IsHypergryphGame(gameId.GameBiz))
         {
             return ((HypergryphGameClient)GetClient(gameId)).GetCachedGameInfo(gameId);
@@ -304,6 +321,10 @@ public class HoYoPlayService
     /// </summary>
     public async Task<GameBackgroundInfo?> GetGameBackgroundInfoAsync(GameId gameId, CancellationToken cancellation = default)
     {
+        if (gameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            return null;
+        }
         IHoYoPlayClient client = GetClient(gameId);
         List<GameBackgroundInfo> infos = await _cache.GetOrSetAsync($"{nameof(GameBackgroundInfo)}_{client.LauncherConfig.Id}", async token =>
         {
@@ -318,6 +339,10 @@ public class HoYoPlayService
     /// </summary>
     public async Task<GameContent?> GetGameContentAsync(GameId gameId, CancellationToken cancellation = default)
     {
+        if (gameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            return null;
+        }
         IHoYoPlayClient client = GetClient(gameId);
         return await _cache.GetOrSetAsync($"{nameof(GameContent)}_{gameId.Id}", async token =>
         {
@@ -389,6 +414,15 @@ public class HoYoPlayService
     /// </summary>
     public async Task<GameConfig?> GetGameConfigAsync(GameId gameId, CancellationToken cancellation = default)
     {
+        if (gameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            return new GameConfig
+            {
+                GameId = gameId,
+                ExeFileName = SilverPalaceGame.ExeName,
+                InstallationDir = SilverPalaceGame.InstallationDirectory,
+            };
+        }
         IHoYoPlayClient client = GetClient(gameId);
         var list = await _cache.GetOrSetAsync($"{nameof(GameConfig)}_{client.LauncherConfig.Id}", async token =>
         {
@@ -403,6 +437,10 @@ public class HoYoPlayService
     /// </summary>
     public async Task<GameScanInfo?> GetGameScanInfoAsync(GameId gameId, CancellationToken cancellation = default)
     {
+        if (gameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            return null;
+        }
         IHoYoPlayClient client = GetClient(gameId);
         var list = await _cache.GetOrSetAsync($"{nameof(GameScanInfo)}_{client.LauncherConfig.Id}", async token =>
         {

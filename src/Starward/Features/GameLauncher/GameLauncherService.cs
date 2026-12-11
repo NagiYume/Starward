@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Core.Hypergryph;
+using Starward.Core.SilverPalace;
 using Starward.Features.Hypergryph;
 using Starward.Features.GameSelector;
 using Starward.Features.GameSetting;
@@ -133,6 +134,11 @@ internal partial class GameLauncherService
     /// <returns></returns>
     public string? ChangeGameInstallPath(GameId gameId, string? path)
     {
+        if (gameId.GameBiz == GameBiz.silverpalace_cn && path is not null)
+        {
+            path = SilverPalaceGame.FindInstallPath(path)
+                ?? throw new DirectoryNotFoundException(Lang.FindGamesDialog_NoGameFilesWereFound);
+        }
         LauncherConfig? model = _hoYoPlayService.GetLauncherConfig(gameId);
         if (model is null)
         {
@@ -487,6 +493,7 @@ internal partial class GameLauncherService
         {
             GameBiz.hk4e_cn or GameBiz.hk4e_bilibili => "YuanShen.exe",
             GameBiz.hk4e_global => "GenshinImpact.exe",
+            GameBiz.silverpalace_cn => SilverPalaceGame.ExeName,
             _ when HypergryphGameConstants.IsArknights(gameBiz) => HypergryphGameConstants.ArknightsExeName,
             _ when HypergryphGameConstants.IsEndfield(gameBiz) => HypergryphGameConstants.EndfieldExeName,
             _ => gameBiz.Game switch
@@ -527,7 +534,9 @@ internal partial class GameLauncherService
     public async Task<Process?> GetGameProcessAsync(GameId gameId, CancellationToken cancellation)
     {
         int currentSessionId = Process.GetCurrentProcess().SessionId;
-        var name = (await GetGameExeNameAsync(gameId, cancellation)).Replace(".exe", "");
+        string name = gameId.GameBiz == GameBiz.silverpalace_cn
+            ? SilverPalaceGame.ProcessName
+            : Path.GetFileNameWithoutExtension(await GetGameExeNameAsync(gameId, cancellation));
         return Process.GetProcessesByName(name).Where(x => x.SessionId == currentSessionId && !IsProcessPending(x)).FirstOrDefault();
     }
 
@@ -625,7 +634,7 @@ internal partial class GameLauncherService
             {
                 sb.Append(" -force-d3d11");
             }
-            if (!HypergryphGameConstants.IsHypergryphGame(gameId.GameBiz))
+            if (!HypergryphGameConstants.IsHypergryphGame(gameId.GameBiz) && gameId.GameBiz != GameBiz.silverpalace_cn)
             {
                 await AppendDX12Async(sb, gameId, token);
                 await AppendLoginAuthTicketAsync(sb, gameId, token);
@@ -657,7 +666,7 @@ internal partial class GameLauncherService
             Process? process = Process.Start(info);
             if (process != null)
             {
-                if (thirdPartyTool || AppConfig.StartGameWithCMD)
+                if (thirdPartyTool || AppConfig.StartGameWithCMD || gameId.GameBiz == GameBiz.silverpalace_cn)
                 {
                     return await _playTimeRecorderService.StartProcessToLogAsync(gameId);
                 }

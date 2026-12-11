@@ -1,7 +1,9 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using Starward.Core;
-using Starward.Core.Hypergryph;
 using Starward.Core.HoYoPlay;
+using Starward.Core.Hypergryph;
+using Starward.Core.Localization;
+using Starward.Core.SilverPalace;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -34,7 +36,7 @@ public partial class LauncherConfigModel : ObservableObject
     }
 
     [JsonIgnore]
-    public bool IsHoYoLauncher => Region != ServerRegion.Hypergryph;
+    public bool IsHoYoLauncher => Region is ServerRegion.miHoYo or ServerRegion.HoYoverse;
 
     [JsonIgnore]
     public string IdLabel => IsHoYoLauncher ? "ID" : "AppCode";
@@ -131,11 +133,11 @@ public partial class LauncherConfigModel : ObservableObject
     {
         if (CultureInfo.CurrentUICulture.Name is "zh-CN")
         {
-            return [miHoYo, HoYoverse, Hypergryph, Gryphline];
+            return [miHoYo, HoYoverse, Hypergryph, Gryphline, SilverPalace];
         }
         else
         {
-            return [HoYoverse, miHoYo, Gryphline, Hypergryph];
+            return [HoYoverse, miHoYo, Gryphline, Hypergryph, SilverPalace];
         }
     }
 
@@ -246,6 +248,9 @@ public partial class LauncherConfigModel : ObservableObject
     public static LauncherConfigModel Hypergryph => new(HypergryphGameConstants.LauncherAppCode, 1, 1, ServerRegion.miHoYo, "Hypergryph", HypergryphGameConstants.HypergryphLogo, HypergryphGameConstants.HypergryphLogo, false, false);
 
     public static LauncherConfigModel Gryphline => new(HypergryphGameConstants.GlobalLauncherAppCode, 1, 1, ServerRegion.HoYoverse, "GRYPHLINE", HypergryphGameConstants.GryphlineLogo, HypergryphGameConstants.GryphlineLogo, false, false);
+
+    public static LauncherConfigModel SilverPalace => new(SilverPalaceGame.LauncherId, 0, 0, ServerRegion.SilverPalace,
+        CoreLang.Game_SilverPalace, SilverPalaceGame.Icon, SilverPalaceGame.Icon, false, false);
 
     public static LauncherConfigModel BiliGI => new("umfgRO5gh5", 14, 0, ServerRegion.miHoYo, "bilibili - 原神", "ms-appx:///Assets/Image/icon_bilibili.png", "ms-appx:///Assets/Image/gameicon_bilibili.png", false, false);
 

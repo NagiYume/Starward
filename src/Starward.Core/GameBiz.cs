@@ -60,6 +60,10 @@ public record struct GameBiz
     public const string endfield_channel = "endfield_channel";
 
 
+    public const string silverpalace = "silverpalace";
+    public const string silverpalace_cn = "silverpalace_cn";
+
+
     public const string None = "";
 
 
@@ -95,6 +99,7 @@ public record struct GameBiz
         nap_cn or nap_global or nap_bilibili => true,
         arknights_cn or arknights_bilibili => true,
         endfield_cn or endfield_global or endfield_bilibili or endfield_channel => true,
+        silverpalace_cn => true,
         _ => false,
     };
 
@@ -120,6 +125,7 @@ public record struct GameBiz
         nap => CoreLang.Game_ZZZ,
         arknights => CoreLang.Game_Arknights,
         endfield => CoreLang.Game_ArknightsEndfield,
+        silverpalace => CoreLang.Game_SilverPalace,
         _ => "",
     };
 

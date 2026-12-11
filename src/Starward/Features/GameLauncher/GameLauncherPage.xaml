@@ -128,6 +128,15 @@
                 </Hyperlink>
             </TextBlock>
 
+            <HyperlinkButton Grid.Row="1"
+                             Grid.Column="2"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center"
+                             Command="{x:Bind OpenOfficialWebsiteCommand}"
+                             Content="{x:Bind lang:Lang.GameLauncherPage_OpenOfficialWebsite, Mode=OneTime}"
+                             FontSize="12"
+                             Visibility="{x:Bind ShowSilverPalaceWebsiteLink}" />
+
             <!--  可移动存储设备未连接  -->
             <TextBlock Grid.Row="1"
                        Grid.Column="2"

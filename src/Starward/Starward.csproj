@@ -82,6 +82,8 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<Content Remove="Assets\Image\silver-palace-background.jpg;Assets\Image\silver-palace-icon.png" />
+		<Content Include="Assets\Image\silver-palace-background.jpg;Assets\Image\silver-palace-icon.png" />
 		<Content Update="Assets\**">
 			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
 		</Content>

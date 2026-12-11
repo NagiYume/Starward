@@ -3196,4 +3196,7 @@ After retrieving the data, you can save it to the database in any language or ex
   <data name="PreMergeWindow_Completed" xml:space="preserve">
     <value>Merge completed</value>
   </data>
+  <data name="GameLauncherPage_OpenOfficialWebsite" xml:space="preserve">
+    <value>Official website</value>
+  </data>
 </root>

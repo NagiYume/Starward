@@ -284,6 +284,12 @@ namespace Starward.Core.Localization {
                 return ResourceManager.GetString("Game_ArknightsEndfield", resourceCulture);
             }
         }
+
+        public static string Game_SilverPalace {
+            get {
+                return ResourceManager.GetString("Game_SilverPalace", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   查找类似 Honkai Impact 3rd 的本地化字符串。

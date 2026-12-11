@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Documents;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
 using Starward.Core.Hypergryph;
+using Starward.Core.SilverPalace;
 using Starward.Features.Background;
 using Starward.Features.CloudGame;
 using Starward.Features.GameInstall;
@@ -93,7 +94,7 @@ public sealed partial class GameLauncherPage : PageBase
 
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(InstalledLocateGameEnabled))]
+    [NotifyPropertyChangedFor(nameof(InstalledLocateGameEnabled), nameof(ShowSilverPalaceWebsiteLink))]
     [NotifyPropertyChangedFor(nameof(IsDX11OptionVisible), nameof(IsGraphicsOptionsVisible))]
     public partial GameState GameState { get; set; }
 
@@ -113,6 +114,9 @@ public sealed partial class GameLauncherPage : PageBase
             case GameState.GameIsRunning:
             case GameState.InstallGame:
                 await InstallGameAsync();
+                break;
+            case GameState.OpenOfficialWebsite:
+                await OpenOfficialWebsiteAsync();
                 break;
             case GameState.Installing:
                 await ChangeGameInstallTaskStateAsync();
@@ -213,7 +217,10 @@ public sealed partial class GameLauncherPage : PageBase
     /// <summary>
     /// 已安装？定位游戏
     /// </summary>
-    public bool InstalledLocateGameEnabled => GameState is GameState.InstallGame && !IsInstallPathRemovableTipEnabled;
+    public bool InstalledLocateGameEnabled =>
+        GameState is (GameState.InstallGame or GameState.OpenOfficialWebsite) && !IsInstallPathRemovableTipEnabled;
+
+    public bool ShowSilverPalaceWebsiteLink => CurrentGameBiz == GameBiz.silverpalace_cn && GameState == GameState.StartGame;
 
     /// <summary>
     /// 预下载按钮是否可用
@@ -311,6 +318,14 @@ public sealed partial class GameLauncherPage : PageBase
 
             GameInstallPath = GameLauncherService.GetGameInstallPath(CurrentGameId, out bool storageRemoved);
             IsInstallPathRemovableTipEnabled = storageRemoved;
+            if (CurrentGameBiz == GameBiz.silverpalace_cn)
+            {
+                GameState = !storageRemoved && GameInstallPath is string folder && SilverPalaceGame.FindInstallPath(folder) == folder
+                    ? GameState.StartGame
+                    : GameState.OpenOfficialWebsite;
+                await CheckGameRunningAsync(cancellation);
+                return;
+            }
             if (GameInstallPath is null || storageRemoved)
             {
                 if (await CheckGameReservationAsync(cancellation))
@@ -473,6 +488,21 @@ public sealed partial class GameLauncherPage : PageBase
     /// 定位游戏路径
     /// </summary>
     /// <returns></returns>
+    [RelayCommand]
+    private async Task OpenOfficialWebsiteAsync()
+    {
+        try
+        {
+            await Launcher.LaunchUriAsync(new Uri(SilverPalaceGame.OfficialWebsite));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Open Silver Palace website");
+            InAppToast.MainWindow?.Error(ex);
+        }
+    }
+
+
     private async Task LocateGameAsync()
     {
         try
@@ -495,6 +525,7 @@ public sealed partial class GameLauncherPage : PageBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Locate game");
+            InAppToast.MainWindow?.Error(ex);
         }
     }
 
