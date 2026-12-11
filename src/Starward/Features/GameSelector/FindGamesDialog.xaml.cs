@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Win32;
 using Starward.Core.HoYoPlay;
+using Starward.Core;
 using Starward.Core.Hypergryph;
 using Starward.Core.SilverPalace;
 using Starward.GameInstall;
