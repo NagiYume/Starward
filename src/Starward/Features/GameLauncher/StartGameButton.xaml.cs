@@ -71,6 +71,7 @@ public sealed partial class StartGameButton : UserControl
         GameState.ComingSoon => Lang.StartGameButton_ComingSoon,
         GameState.Reservation => Lang.GameReservationView_PreRegister,
         GameState.HotUpdate => Lang.StartGameButton_HotUpdate,
+        GameState.OpenOfficialWebsite => Lang.GameLauncherPage_OpenOfficialWebsite,
         _ => "",
     };
 

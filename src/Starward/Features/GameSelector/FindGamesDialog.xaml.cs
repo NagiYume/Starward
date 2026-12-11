@@ -5,7 +5,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
 using Microsoft.Win32;
 using Starward.Core.HoYoPlay;
+using Starward.Core;
 using Starward.Core.Hypergryph;
+using Starward.Core.SilverPalace;
 using Starward.GameInstall;
 using Starward.GameInstall.Model;
 using Starward.GameInstall.Service;
@@ -167,7 +169,7 @@ public sealed partial class FindGamesDialog : ContentDialogBase
             StackPanel_Searching.Visibility = Visibility.Visible;
 
             List<FindGameModel> models = await GetFindGameModelsAsync(cancellation);
-            HashSet<string> exes = [];
+            HashSet<string> exes = new(StringComparer.OrdinalIgnoreCase);
             foreach (FindGameModel item in models)
             {
                 exes.Add(item.GameConfig.ExeFileName);
@@ -366,6 +368,24 @@ public sealed partial class FindGamesDialog : ContentDialogBase
                                     result.Add(model);
                                 }
                                 break;
+                            }
+                            continue;
+                        }
+
+                        if (string.Equals(name, SilverPalaceGame.ExeName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            var model = models.FirstOrDefault(x => x.GameInfo.GameBiz == GameBiz.silverpalace_cn);
+                            if (model is not null && SilverPalaceGame.FindInstallPath(dir) is not null)
+                            {
+                                model.Paths.Add(new FindGameModelPath
+                                {
+                                    InstallPath = dir,
+                                    SizeText = GetFolderSize(dir),
+                                });
+                                if (!result.Contains(model))
+                                {
+                                    result.Add(model);
+                                }
                             }
                             continue;
                         }

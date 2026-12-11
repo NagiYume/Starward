@@ -5568,6 +5568,12 @@ namespace Starward.Language {
                 return ResourceManager.GetString("LauncherPage_InstallGame", resourceCulture);
             }
         }
+
+        public static string GameLauncherPage_OpenOfficialWebsite {
+            get {
+                return ResourceManager.GetString("GameLauncherPage_OpenOfficialWebsite", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   查找类似 Last Time 的本地化字符串。

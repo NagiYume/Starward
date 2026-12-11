@@ -54,6 +54,7 @@ public class GameId : IEquatable<GameId>
             GameBiz.endfield_cn => new GameId { Id = Hypergryph.HypergryphGameConstants.EndfieldAppCode, GameBiz = GameBiz.endfield_cn },
             GameBiz.endfield_global => new GameId { Id = Hypergryph.HypergryphGameConstants.GlobalEndfieldAppCode, GameBiz = GameBiz.endfield_global },
             GameBiz.endfield_bilibili => new GameId(Hypergryph.HypergryphGameConstants.BilibiliEndfieldId, GameBiz.endfield_bilibili),
+            GameBiz.silverpalace_cn => new GameId(GameBiz.silverpalace_cn, GameBiz.silverpalace_cn),
             _ => null,
         };
     }

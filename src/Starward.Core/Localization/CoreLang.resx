@@ -322,4 +322,7 @@
   <data name="GachaType_WEngineReverberation" xml:space="preserve">
     <value>W-Engine Reverberation</value>
   </data>
+  <data name="Game_SilverPalace" xml:space="preserve">
+    <value>Silver Palace</value>
+  </data>
 </root>

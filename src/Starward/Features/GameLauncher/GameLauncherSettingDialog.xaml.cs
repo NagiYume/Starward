@@ -197,7 +197,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
             GameSize = GetSize(InstallPath);
             if (await _gameLauncherService.GetGameProcessAsync(CurrentGameId, UnloadCancellationToken) is null)
             {
-                UninstallAndRepairEnabled = InstallPath != null && !storageRemoved;
+                UninstallAndRepairEnabled = InstallPath != null && !storageRemoved && CurrentGameBiz != GameBiz.silverpalace_cn;
             }
             else
             {
@@ -303,6 +303,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Locate game failed {GameBiz}", CurrentGameBiz);
+            InAppToast.MainWindow?.Error(ex);
         }
     }
 

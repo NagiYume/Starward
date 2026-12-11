@@ -3196,4 +3196,7 @@
   <data name="PreMergeWindow_Completed" xml:space="preserve">
     <value>合并完成</value>
   </data>
+  <data name="GameLauncherPage_OpenOfficialWebsite" xml:space="preserve">
+    <value>前往官网</value>
+  </data>
 </root>

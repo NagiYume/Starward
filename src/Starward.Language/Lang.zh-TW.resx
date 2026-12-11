@@ -3190,4 +3190,7 @@
   <data name="PreMergeWindow_Completed" xml:space="preserve">
     <value>合併完成</value>
   </data>
+  <data name="GameLauncherPage_OpenOfficialWebsite" xml:space="preserve">
+    <value>前往官網</value>
+  </data>
 </root>

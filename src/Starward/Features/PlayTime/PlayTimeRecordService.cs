@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Windows.AppLifecycle;
 using Starward.Core;
 using Starward.Core.HoYoPlay;
+using Starward.Core.SilverPalace;
 using Starward.Features.Database;
 using Starward.Features.GameLauncher;
 using Starward.GameInstall;
@@ -284,6 +285,10 @@ internal class PlayTimeRecordService
     /// <returns></returns>
     public async Task<string> GetGameExeNameWithoutExtensionAsync(GameId gameId)
     {
+        if (gameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            return SilverPalaceGame.ProcessName;
+        }
         string? name = GameLauncherService.GetGameExeName(gameId.GameBiz);
         if (string.IsNullOrWhiteSpace(name))
         {

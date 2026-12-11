@@ -322,4 +322,7 @@
   <data name="GachaType_WEngineReverberation" xml:space="preserve">
     <value>音擎迴響</value>
   </data>
+  <data name="Game_SilverPalace" xml:space="preserve">
+    <value>白銀之城</value>
+  </data>
 </root>
