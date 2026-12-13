@@ -48,13 +48,22 @@ internal sealed class SilverPalaceInstallStep : StepBase
         _context.PercentProgress = 0;
         _context.NetworkTotalBytes = _context.NetworkFinishedBytes = _context.StorageFinishedBytes = 0;
 
+        Version targetVersion = Version.Parse(manifest.Version);
+        bool sameBaseVersion = await SilverPalaceGame.ReadInstalledVersionAsync(root.FullName, cancellation)
+            == targetVersion && !SilverPalaceGame.IsInstallationIncomplete(root.FullName);
         var pending = new List<(SilverPalaceFile File, string Target, string Staged)>();
         long remainingBytes = 0;
         for (int i = 0; i < files.Length; i++)
         {
             cancellation.ThrowIfCancellationRequested();
             var (file, target) = files[i];
-            if (!await MatchesAsync(target, file, cancellation))
+            // The game advances this marker when it installs in-game resources.
+            bool preserveRuntimeVersion = sameBaseVersion
+                && file.Path.Equals(SilverPalaceGame.RuntimeVersionPath, StringComparison.OrdinalIgnoreCase)
+                && File.Exists(target)
+                && Version.TryParse((await File.ReadAllTextAsync(target, cancellation)).Trim(), out var runtimeVersion)
+                && runtimeVersion > targetVersion;
+            if (!preserveRuntimeVersion && !await MatchesAsync(target, file, cancellation))
             {
                 string staged = GetSafePath(root, $"{SilverPalaceGame.StagingDirectory}/{manifest.Version}/{i}-{file.Md5}");
                 var partial = new FileInfo(staged);
