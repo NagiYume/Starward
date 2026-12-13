@@ -168,7 +168,7 @@ public class GameInstallRunner
             GameInstallContext context = request.ToContext();
             context.ServiceScope = serviceScope;
 
-            if (HypergryphGameConstants.IsHypergryphGame(context.GameId.GameBiz))
+            if (HypergryphGameConstants.IsHypergryphGame(context.GameId.GameBiz) || context.GameId.GameBiz == GameBiz.silverpalace_cn)
             {
                 Directory.CreateDirectory(context.InstallPath);
                 return context;
@@ -269,6 +269,16 @@ public class GameInstallRunner
     {
         if (context.StepList is not null)
         {
+            return;
+        }
+        if (context.GameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            if (context.Operation is not (GameInstallOperation.Install or GameInstallOperation.Update or GameInstallOperation.Repair))
+            {
+                throw new NotSupportedException($"Unsupported Silver Palace install operation: {context.Operation}.");
+            }
+            context.StepList = [new SilverPalaceInstallStep(context, context.ServiceScope.ServiceProvider)];
+            context.TotalStep = 1;
             return;
         }
         if (HypergryphGameConstants.IsHypergryphGame(context.GameId.GameBiz))

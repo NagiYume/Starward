@@ -115,9 +115,6 @@ public sealed partial class GameLauncherPage : PageBase
             case GameState.InstallGame:
                 await InstallGameAsync();
                 break;
-            case GameState.OpenOfficialWebsite:
-                await OpenOfficialWebsiteAsync();
-                break;
             case GameState.Installing:
                 await ChangeGameInstallTaskStateAsync();
                 break;
@@ -218,7 +215,7 @@ public sealed partial class GameLauncherPage : PageBase
     /// 已安装？定位游戏
     /// </summary>
     public bool InstalledLocateGameEnabled =>
-        GameState is (GameState.InstallGame or GameState.OpenOfficialWebsite) && !IsInstallPathRemovableTipEnabled;
+        GameState is GameState.InstallGame && !IsInstallPathRemovableTipEnabled;
 
     public bool ShowSilverPalaceWebsiteLink => CurrentGameBiz == GameBiz.silverpalace_cn && GameState == GameState.StartGame;
 
@@ -320,10 +317,28 @@ public sealed partial class GameLauncherPage : PageBase
             IsInstallPathRemovableTipEnabled = storageRemoved;
             if (CurrentGameBiz == GameBiz.silverpalace_cn)
             {
-                GameState = !storageRemoved && GameInstallPath is string folder && SilverPalaceGame.FindInstallPath(folder) == folder
-                    ? GameState.StartGame
-                    : GameState.OpenOfficialWebsite;
-                await CheckGameRunningAsync(cancellation);
+                if (storageRemoved || GameInstallPath is not string folder)
+                {
+                    GameState = GameState.InstallGame;
+                }
+                else if (await CheckGameRunningAsync(cancellation))
+                {
+                    return;
+                }
+                else if (SilverPalaceGame.IsInstallationIncomplete(folder) || SilverPalaceGame.FindInstallPath(folder) != folder)
+                {
+                    GameState = GameState.ResumeDownload;
+                }
+                else
+                {
+                    GameState = GameState.StartGame;
+                    localGameVersion = await SilverPalaceGame.ReadInstalledVersionAsync(folder, cancellation) ?? new Version(0, 0);
+                    latestGameVersion = await _hoYoPlayService.GetSilverPalaceLatestVersionAsync(cancellation);
+                    if (!cancellation.IsCancellationRequested && latestGameVersion > localGameVersion)
+                    {
+                        GameState = GameState.UpdateGame;
+                    }
+                }
                 return;
             }
             if (GameInstallPath is null || storageRemoved)
