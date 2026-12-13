@@ -68,6 +68,13 @@ public class ReleaseInfoDetail
 
     [JsonPropertyName("diffs")]
     public Dictionary<string, ReleaseInfoDiff> Diffs { get; set; }
+
+    public bool TryGetDiff(string? installedVersion, [NotNullWhen(true)] out ReleaseInfoDiff? diff)
+    {
+        diff = null;
+        return !string.IsNullOrWhiteSpace(installedVersion) && Diffs?.TryGetValue(installedVersion, out diff) == true
+            && !string.IsNullOrWhiteSpace(diff?.ManifestUrl);
+    }
 }
 
 

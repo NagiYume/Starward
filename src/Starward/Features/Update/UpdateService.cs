@@ -129,7 +129,7 @@ internal class UpdateService
             {
                 UpdateFinished = true;
             }
-            else if (State is not UpdateState.Finish and not UpdateState.Error)
+            else if (State is not UpdateState.Error and not UpdateState.NotSupport)
             {
                 _logger.LogWarning("Update stopped with unexpected state: {state}", State);
                 State = UpdateState.Stop;
@@ -153,12 +153,17 @@ internal class UpdateService
     {
         try
         {
-            string manifestUrl = release.ManifestUrl;
-            if (release.Diffs?.TryGetValue(AppConfig.AppVersion, out var diff) ?? false)
+            if (!release.TryGetDiff(AppConfig.AppVersion, out var diff))
             {
-                manifestUrl = diff.ManifestUrl;
+                ErrorMessage = Lang.UpdatePage_YouNeedToManuallyDownloadTheNewVersionPackage;
+                State = UpdateState.NotSupport;
+                return;
             }
-            var manifest = await _releaseClient.GetReleaseManifestAsync(manifestUrl, cancellationToken);
+            var manifest = await _releaseClient.GetReleaseManifestAsync(diff.ManifestUrl, cancellationToken);
+            if (manifest.DiffVersion != AppConfig.AppVersion)
+            {
+                throw new InvalidDataException($"Unexpected baseline in update manifest: {manifest.DiffVersion}.");
+            }
             string targetPath = Path.GetDirectoryName(AppConfig.StarwardPortableLauncherExecutePath)!;
             await PrepareForUpdateAsync(manifest, targetPath, cancellationToken);
         }

@@ -192,6 +192,9 @@
   <data name="AnErrorOccurredDuringTheUpdate" xml:space="preserve">
     <value>更新过程中发生错误</value>
   </data>
+  <data name="DownloadFullPackageForUpdate" xml:space="preserve">
+    <value>此次更新需要完整包。现在下载吗？</value>
+  </data>
   <data name="StarwardIsRunningForceClose" xml:space="preserve">
     <value>检测到 Starward ({0}) 正在运行，是否强制关闭？</value>
   </data>

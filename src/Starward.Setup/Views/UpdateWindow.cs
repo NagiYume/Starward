@@ -1,6 +1,7 @@
 ﻿using Aprillz.MewUI;
 using Aprillz.MewUI.Controls;
 using Microsoft.Extensions.Configuration;
+using Starward.Setup.Core;
 using Starward.Setup.Locale;
 using Starward.Setup.Services;
 using System.Diagnostics;
@@ -206,6 +207,19 @@ public class UpdateWindow : WindowBase
                 }
             }
 
+            var release = await _updateService.GetTargetReleaseAsync(newVersion, preview);
+            if (release.DisableAutoUpdate || oldVersion is null || !release.TryGetDiff(oldVersion, out var diff))
+            {
+                ProgressRing_Update.IsVisible = false;
+                if (await MessageBox.AskYesNoAsync(Lang.DownloadFullPackageForUpdate, PromptIconKind.Info, owner: this))
+                {
+                    string url = string.IsNullOrWhiteSpace(release.PackageUrl) ? ReleaseClient.GetReleasePageUrl(release.Version) : release.PackageUrl;
+                    Process.Start(new ProcessStartInfo(new Uri(url).AbsoluteUri) { UseShellExecute = true });
+                }
+                Close();
+                return;
+            }
+
             try
             {
                 if (pid > 0)
@@ -224,7 +238,7 @@ public class UpdateWindow : WindowBase
             }
 
 
-            var task = _updateService.UpdateAsync(installFolder, oldVersion, newVersion, preview);
+            var task = _updateService.UpdateAsync(installFolder, oldVersion, diff);
 
             while (!task.IsCompleted)
             {

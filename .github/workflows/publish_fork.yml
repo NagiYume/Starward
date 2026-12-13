@@ -7,7 +7,7 @@ on:
         description: Release tag, including v
         required: true
       generate_diffs:
-        description: Generate incremental updates from previous fork releases
+        description: Generate incremental updates from up to three previous fork releases
         type: boolean
         default: true
       preview:
@@ -94,17 +94,17 @@ jobs:
           channel=(--latest)
           if [[ "$PREVIEW" == true ]]; then channel=(--prerelease --latest=false); fi
           cat > release-notes.md <<'TABLE'
-          ## Windows ÏÂÔØ
+          ## Windows ä¸‹è½½
 
-          | ´¦ÀíÆ÷¼Ü¹¹ | °²×°°æ£¨ÔËÐÐ°²×°³ÌÐò£© | ±ãÐ¯°æ£¨½âÑ¹ºóÔËÐÐ£© |
+          | å¤„ç†å™¨æž¶æž„ | å®‰è£…ç‰ˆï¼ˆè¿è¡Œå®‰è£…ç¨‹åºï¼‰ | ä¾¿æºç‰ˆï¼ˆè§£åŽ‹åŽè¿è¡Œï¼‰ |
           | --- | --- | --- |
           TABLE
           for arch in x64 arm64; do
-            label='x64£¨´ó¶àÊý Intel¡¢AMD µçÄÔ£©'
-            if [[ "$arch" == arm64 ]]; then label='ARM64£¨æçÁúµÈ Windows on Arm µçÄÔ£©'; fi
+            label='x64ï¼ˆå¤§å¤šæ•° Intelã€AMD ç”µè„‘ï¼‰'
+            if [[ "$arch" == arm64 ]]; then label='ARM64ï¼ˆéªé¾™ç­‰ Windows on Arm ç”µè„‘ï¼‰'; fi
             setup=$(jq -er --arg key "$arch-setup" '.releases[$key].package_url' release-assets/release-info.json)
             portable=$(jq -er --arg key "$arch-portable" '.releases[$key].package_url' release-assets/release-info.json)
-            printf '| %s | [ÏÂÔØ EXE](%s) | [ÏÂÔØ 7z](%s) |\n' "$label" "$setup" "$portable" >> release-notes.md
+            printf '| %s | [ä¸‹è½½ EXE](%s) | [ä¸‹è½½ 7z](%s) |\n' "$label" "$setup" "$portable" >> release-notes.md
           done
           printf '\n' >> release-notes.md
           if [[ -n "$NOTES" ]]; then

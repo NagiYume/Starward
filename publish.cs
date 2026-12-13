@@ -247,11 +247,8 @@ if (doCompile)
 
 
 
-string hdiffz = string.Empty;
-if (enableDiff)
-{
-    hdiffz = await _client.GetHdiffzAsync();
-}
+List<ReleaseInfo> diffBaselines = enableDiff ? await _client.GetDiffBaselinesAsync(version) : [];
+string hdiffz = diffBaselines.Count > 0 ? await _client.GetHdiffzAsync() : string.Empty;
 
 ConcurrentDictionary<string, (string XXHash, string SHA256, string CompressedHash)> _hashCache = new();
 
@@ -757,17 +754,17 @@ async Task CreatePackageAsync(string version, Architecture arch, InstallType typ
 
     manifests.Add(await CreateManifestAsync(arch, type, rootPath, version));
 
-    if (enableDiff)
+    foreach (var baseline in diffBaselines)
     {
-        var release = await _client.GetReleaseInfoDetailAsync(arch, type, CancellationToken.None);
-        if (release is not null)
+        if (baseline.TryGetReleaseInfoDetail(arch, type, out var detail))
         {
-            var previousVersions = new[] { release.Version }.Concat(release.Diffs?.Keys.AsEnumerable() ?? [])
-                .Distinct(StringComparer.OrdinalIgnoreCase).Where(previous => !string.Equals(previous, version, StringComparison.OrdinalIgnoreCase));
-            foreach (string previous in previousVersions.Take(5))
+            var oldManifest = await _client.GetManifestAsync(detail.ManifestUrl);
+            if (oldManifest.Version != baseline.Version || oldManifest.Architecture != arch
+                || oldManifest.InstallType != type || oldManifest.DiffVersion is not null)
             {
-                manifests.Add(await CreateManifestAsync(arch, type, rootPath, version, previous));
+                throw new InvalidDataException($"Invalid full manifest for {baseline.Version} ({arch}, {type}).");
             }
+            manifests.Add(await CreateManifestAsync(arch, type, rootPath, version, oldManifest));
         }
     }
     architectureManifests.AddRange(manifests);
@@ -805,9 +802,9 @@ async Task CreatePackageAsync(string version, Architecture arch, InstallType typ
 }
 
 
-async Task<ReleaseManifest> CreateManifestAsync(Architecture arch, InstallType type, string rootPath, string version, string? diffVersion = null)
+async Task<ReleaseManifest> CreateManifestAsync(Architecture arch, InstallType type, string rootPath, string version, ReleaseManifest? oldManifest = null)
 {
-    Console.WriteLine($"Creating manifest for ({version}, {arch}, {type}, {diffVersion})...");
+    Console.WriteLine($"Creating manifest for ({version}, {arch}, {type}, {oldManifest?.Version})...");
     ReleaseManifest manifest = new()
     {
         Architecture = arch,
@@ -816,14 +813,6 @@ async Task<ReleaseManifest> CreateManifestAsync(Architecture arch, InstallType t
         UrlPrefix = $"{releaseUrl}/",
         Files = [],
     };
-    ReleaseManifest? oldManifest = null;
-    if (!string.IsNullOrWhiteSpace(diffVersion))
-    {
-        Console.WriteLine($"Getting diff manifest for version {diffVersion}...");
-        oldManifest = await _client.GetManifestAsync(diffVersion, arch, type, CancellationToken.None)
-            ?? throw new InvalidDataException($"No manifest found for {diffVersion} ({arch}, {type}).");
-    }
-
     string[] files = Directory.GetFiles(rootPath, "*", SearchOption.AllDirectories);
     Console.WriteLine($"Found {files.Length} files to pack.");
     foreach (var item in files)
@@ -1485,35 +1474,45 @@ public class BuildClient
     }
 
 
-    public async Task<ReleaseManifest?> GetManifestAsync(string version, Architecture arch, InstallType type, CancellationToken cancellation = default)
+    public async Task<ReleaseManifest> GetManifestAsync(string url, CancellationToken cancellation = default)
     {
-        return await _polly.ExecuteAsync(async token =>
-        {
-            var info = await _releaseClient.GetReleaseInfoAsync(version, token);
-            if (info.TryGetReleaseInfoDetail(arch, type, out ReleaseInfoDetail? detail))
-            {
-                return await _releaseClient.GetReleaseManifestAsync(detail.ManifestUrl, token);
-            }
-            else
-            {
-                return null;
-            }
-        }, cancellation);
+        return await _polly.ExecuteAsync(async token => await _releaseClient.GetReleaseManifestAsync(url, token), cancellation);
     }
 
 
 
-    public async Task<ReleaseInfoDetail?> GetReleaseInfoDetailAsync(Architecture arch, InstallType type, CancellationToken cancellation = default)
+    public async Task<List<ReleaseInfo>> GetDiffBaselinesAsync(string targetVersion, CancellationToken cancellation = default)
     {
-        return await _polly.ExecuteAsync(async token =>
+        const int BaselineLimit = 3;
+        const int PageSize = 20;
+        List<ReleaseInfo> baselines = [];
+        int previousReleases = 0;
+        for (int page = 1; previousReleases < BaselineLimit; page++)
         {
-            try
+            var releases = await _polly.ExecuteAsync(async token => await _releaseClient.GetGithubReleaseAsync(page, PageSize, token), cancellation);
+            foreach (var release in releases)
             {
-                var info = await _releaseClient.GetLatestReleaseInfoAsync(true, "publish", token);
-                return info.TryGetReleaseInfoDetail(arch, type, out ReleaseInfoDetail? detail) ? detail : null;
+                if (release.Draft || string.Equals(release.TagName, $"v{targetVersion}", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                previousReleases++;
+                if (release.Assets?.Any(asset => asset.Name == "release-info.json") == true)
+                {
+                    var baseline = await _polly.ExecuteAsync(async token => await _releaseClient.GetReleaseInfoAsync(release.TagName, token), cancellation);
+                    baselines.Add(baseline);
+                }
+                if (previousReleases == BaselineLimit)
+                {
+                    break;
+                }
             }
-            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound) { return null; }
-        }, cancellation);
+            if (releases.Count < PageSize)
+            {
+                break;
+            }
+        }
+        return baselines;
     }
 
 

@@ -169,7 +169,7 @@
                             Padding="20,0,20,0"
                             BorderThickness="0"
                             Command="{x:Bind UpdateNowCommand}"
-                            Content="{x:Bind lang:Lang.UpdatePage_UpdateNow, Mode=OneTime}"
+                            Content="{x:Bind UpdateButtonText, Mode=OneTime}"
                             CornerRadius="18"
                             IsEnabled="{x:Bind IsUpdateNowEnabled}"
                             Style="{ThemeResource AccentButtonStyle}" />

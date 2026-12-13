@@ -23,6 +23,9 @@ def sha256(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+referenced_assets = set()
+
+
 def asset(url, size=None, checksum=None):
     name = urlsplit(url).path.rsplit("/", 1)[-1]
     require(url == prefix + name, f"URL outside this release: {url}")
@@ -32,6 +35,7 @@ def asset(url, size=None, checksum=None):
         require(path.stat().st_size == size, f"Incorrect size: {name}")
     if checksum is not None:
         require(sha256(path) == checksum, f"Incorrect checksum: {name}")
+    referenced_assets.add(name)
     return path
 
 
@@ -103,8 +107,13 @@ for key, detail in releases.items():
         setup = detail["setup"]
         asset(setup["url"], setup["size"], setup["hash"])
     check_manifest(detail["manifest_url"], architecture, install_type)
-    for previous, diff in detail.get("diffs", {}).items():
+    diffs = detail.get("diffs", {})
+    require(len(diffs) <= 3, f"Too many incremental baselines: {key}")
+    for previous, diff in diffs.items():
         require(previous == diff["diff_version"] and previous != version, f"Incorrect baseline: {previous}")
         check_manifest(diff["manifest_url"], architecture, install_type, previous)
+
+unexpected = {path.name for path in output.iterdir()} - referenced_assets - {"release-info.json"}
+require(not unexpected, f"Unexpected release assets: {', '.join(sorted(unexpected))}")
 
 (output / "release-info.json").write_text(json.dumps({"version": version, "releases": releases}, indent=2) + "\n", encoding="utf-8")

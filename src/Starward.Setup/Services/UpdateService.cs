@@ -17,13 +17,16 @@ public class UpdateService : DownloadService
 
 
 
-    public async Task UpdateAsync(string installFolder, string? oldVersion, string? newVersion, bool preview = false, CancellationToken cancellation = default)
+    public async Task UpdateAsync(string installFolder, string oldVersion, ReleaseInfoDiff diff, CancellationToken cancellation = default)
     {
         RecreateHttpClient();
 
-        ReleaseManifest = await GetReleaseManifestAsync(oldVersion, newVersion, preview, cancellation).ConfigureAwait(false);
-
-        OldVersion = oldVersion ?? string.Empty;
+        ReleaseManifest = await GetReleaseManifestAsync(diff.ManifestUrl, cancellation).ConfigureAwait(false);
+        if (ReleaseManifest.DiffVersion != oldVersion)
+        {
+            throw new InvalidDataException($"Unexpected baseline in update manifest: {ReleaseManifest.DiffVersion}.");
+        }
+        OldVersion = oldVersion;
         NewVersion = ReleaseManifest.Version;
 
         await Task.Run(() =>
@@ -37,10 +40,7 @@ public class UpdateService : DownloadService
 
         await Task.Delay(1000, cancellation).ConfigureAwait(false);
 
-        if (ReleaseManifest.DiffVersion is not null)
-        {
-            await DownloadDiffFilesAsync(installFolder, cancellation).ConfigureAwait(false);
-        }
+        await DownloadDiffFilesAsync(installFolder, cancellation).ConfigureAwait(false);
 
         await CheckFilesAsync(installFolder, cancellation).ConfigureAwait(false);
 
@@ -69,29 +69,18 @@ public class UpdateService : DownloadService
 
 
 
-    private async Task<ReleaseManifest> GetReleaseManifestAsync(string? oldVersion, string? newVersion, bool preview, CancellationToken cancellation = default)
+    public async Task<ReleaseInfoDetail> GetTargetReleaseAsync(string? newVersion, bool preview, CancellationToken cancellation = default)
     {
-        ReleaseInfoDetail? info = null;
-
         if (!string.IsNullOrWhiteSpace(newVersion))
         {
             try
             {
-                info = await GetReleaseInfoAsync(newVersion, cancellation).ConfigureAwait(false);
+                return await GetReleaseInfoAsync(newVersion, cancellation).ConfigureAwait(false);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound) { }
         }
 
-        info ??= await GetReleaseInfoAsync(preview, cancellation).ConfigureAwait(false);
-
-        if (!string.IsNullOrWhiteSpace(oldVersion) && info.Diffs?.TryGetValue(oldVersion, out var diff) == true)
-        {
-            return await GetReleaseManifestAsync(diff.ManifestUrl, cancellation).ConfigureAwait(false);
-        }
-        else
-        {
-            return await GetReleaseManifestAsync(info.ManifestUrl, cancellation).ConfigureAwait(false);
-        }
+        return await GetReleaseInfoAsync(preview, cancellation).ConfigureAwait(false);
     }
 
 

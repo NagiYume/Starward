@@ -125,6 +125,10 @@ public sealed partial class UpdateWindow : WindowBase
             IsUpdateNowEnabled = false;
             ErrorMessage = Lang.UpdatePage_YouNeedToManuallyDownloadTheNewVersionPackage;
         }
+        else if (RequiresFullPackage)
+        {
+            ErrorMessage = Lang.UpdatePage_YouNeedToManuallyDownloadTheNewVersionPackage;
+        }
         if (UpdateService.UpdateFinished)
         {
             Finish(skipRestart: true);
@@ -202,6 +206,11 @@ public sealed partial class UpdateWindow : WindowBase
 
     public string? ErrorMessage { get; set => SetProperty(ref field, value); }
 
+    private bool RequiresFullPackage => NewVersion is not null && !NewVersion.TryGetDiff(AppConfig.AppVersion, out _);
+
+    public string UpdateButtonText => RequiresFullPackage && NewVersion?.DisableAutoUpdate == false
+        ? Lang.UpdateWindow_FullPackage : Lang.UpdatePage_UpdateNow;
+
 
 
     public bool AutoRestartWhenUpdateFinished
@@ -240,6 +249,13 @@ public sealed partial class UpdateWindow : WindowBase
     {
         try
         {
+            if (RequiresFullPackage && NewVersion is { DisableAutoUpdate: false } release)
+            {
+                string url = string.IsNullOrWhiteSpace(release.PackageUrl) ? ReleaseClient.GetReleasePageUrl(release.Version) : release.PackageUrl;
+                await Launcher.LaunchUriAsync(new Uri(url));
+                return;
+            }
+
             ErrorMessage = null;
             IsUpdateNowEnabled = false;
             IsUpdateRemindLatterEnabled = false;

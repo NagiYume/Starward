@@ -86,6 +86,12 @@ namespace Starward.Setup.Locale {
                 return ResourceManager.GetString("AnErrorOccurredDuringTheUpdate", resourceCulture);
             }
         }
+
+        internal static string DownloadFullPackageForUpdate {
+            get {
+                return ResourceManager.GetString("DownloadFullPackageForUpdate", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   查找类似 An error occurred during uninstallation 的本地化字符串。

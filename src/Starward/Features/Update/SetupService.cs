@@ -112,17 +112,9 @@ internal class SetupService
         SetupTotalBytes = 0;
         Interlocked.Exchange(ref _setupDownloadBytes, 0);
 
-        ReleaseInfoDiff? diff = null;
-        if (detail.Diffs is not null)
+        if (!detail.TryGetDiff(AppConfig.AppVersion, out var diff))
         {
-            detail.Diffs.TryGetValue(AppConfig.AppVersion, out diff);
-        }
-
-        if (diff is null || string.IsNullOrWhiteSpace(diff.ManifestUrl))
-        {
-            _logger.LogInformation("No diff manifest found for version {version}, skip update file pre-download.", AppConfig.AppVersion);
-            await StartUpdaterWithoutPreDownloadAsync(detail, cancellationToken);
-            return;
+            throw new NotSupportedException(Lang.UpdatePage_YouNeedToManuallyDownloadTheNewVersionPackage);
         }
 
         ReleaseManifest manifest = await _releaseClient.GetReleaseManifestAsync(diff.ManifestUrl, cancellationToken);
@@ -135,11 +127,9 @@ internal class SetupService
         {
             throw new InvalidDataException($"Unexpected architecture in update manifest: {manifest.Architecture}.");
         }
-        if (manifest.DiffVersion is null)
+        if (manifest.DiffVersion != AppConfig.AppVersion)
         {
-            _logger.LogWarning("The update manifest for version {version} is not a diff manifest, skip update file pre-download.", AppConfig.AppVersion);
-            await StartUpdaterWithoutPreDownloadAsync(detail, cancellationToken);
-            return;
+            throw new InvalidDataException($"Unexpected baseline in update manifest: {manifest.DiffVersion}.");
         }
         if (manifest.Files is null)
         {
@@ -181,19 +171,6 @@ internal class SetupService
             setupPath = await DownloadSetupAsync(detail, cancellationToken, setupTotalIncluded: true) ?? throw new NotSupportedException("Update is not supported.");
         }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        StartUpdater(detail, setupPath);
-    }
-
-
-
-    private async Task StartUpdaterWithoutPreDownloadAsync(ReleaseInfoDetail detail, CancellationToken cancellationToken)
-    {
-        string? setupPath = await DownloadSetupAsync(detail, cancellationToken);
-        if (!File.Exists(setupPath))
-        {
-            throw new NotSupportedException("Update is not supported.");
-        }
         cancellationToken.ThrowIfCancellationRequested();
         StartUpdater(detail, setupPath);
     }

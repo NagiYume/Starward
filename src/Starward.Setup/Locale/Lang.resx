@@ -192,6 +192,9 @@
   <data name="AnErrorOccurredDuringTheUpdate" xml:space="preserve">
     <value>An error occurred during the update</value>
   </data>
+  <data name="DownloadFullPackageForUpdate" xml:space="preserve">
+    <value>This update requires the full package. Download it now?</value>
+  </data>
   <data name="StarwardIsRunningForceClose" xml:space="preserve">
     <value>Starward ({0}) is running. Do you want to force close it?</value>
   </data>
