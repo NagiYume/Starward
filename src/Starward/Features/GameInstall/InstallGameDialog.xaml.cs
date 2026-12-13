@@ -166,6 +166,14 @@ public sealed partial class InstallGameDialog : ContentDialogBase
 
     private async Task<bool> GetGameResourceAsync(CancellationToken cancellation)
     {
+        if (CurrentGameId.GameBiz == GameBiz.silverpalace_cn)
+        {
+            var (version, bytes) = await _hoYoPlayService.GetSilverPalaceInstallInfoAsync(cancellation);
+            LatestGameVersion = version;
+            FullGameResourceSizeText = FullCompressedResourceSizeText = FullUncompressedResourceSizeText = SizeTextFormat.ToGB(bytes);
+            FullUncompressedResourceSize = bytes;
+            return true;
+        }
         AudioLanguage audioLanguage = GetDefaultAudioLanguage();
         if (GameConfig.DefaultDownloadMode is DownloadMode.DOWNLOAD_MODE_FILE)
         {
@@ -376,7 +384,7 @@ public sealed partial class InstallGameDialog : ContentDialogBase
             GameInstallProgress? task = await _gameInstallService.StartInstallAsync(CurrentGameId, installPath, SelectedCategoryScenario, GetDefaultAudioLanguage(), UnloadCancellationToken);
             if (task is not null && task.State is not RunnerState.Stop and not RunnerState.Error)
             {
-                _gameLauncherService.ChangeGameInstallPath(CurrentGameId, installPath);
+                _gameLauncherService.ChangeGameInstallPath(CurrentGameId, installPath, locating: false);
                 WeakReferenceMessenger.Default.Send(new GameInstallTaskStartedMessage(task));
                 Close();
             }

@@ -154,7 +154,19 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
     /// <summary>
     /// 是否可以卸载和修复
     /// </summary>
-    public bool UninstallAndRepairEnabled { get; set => SetProperty(ref field, value); }
+    public bool UninstallAndRepairEnabled
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(UninstallEnabled));
+            }
+        }
+    }
+
+    public bool UninstallEnabled => UninstallAndRepairEnabled && CurrentGameBiz != GameBiz.silverpalace_cn;
 
     /// <summary>
     /// 是否启用公告
@@ -197,7 +209,7 @@ public sealed partial class GameLauncherSettingDialog : ContentDialogBase
             GameSize = GetSize(InstallPath);
             if (await _gameLauncherService.GetGameProcessAsync(CurrentGameId, UnloadCancellationToken) is null)
             {
-                UninstallAndRepairEnabled = InstallPath != null && !storageRemoved && CurrentGameBiz != GameBiz.silverpalace_cn;
+                UninstallAndRepairEnabled = InstallPath != null && !storageRemoved;
             }
             else
             {

@@ -23,6 +23,4 @@ public enum GameState
     Reservation = 9,
 
     HotUpdate = 10,
-
-    OpenOfficialWebsite = 11,
 }

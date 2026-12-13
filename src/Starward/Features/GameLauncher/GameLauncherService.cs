@@ -132,9 +132,9 @@ internal partial class GameLauncherService
     /// <param name="gameId"></param>
     /// <param name="path"></param>
     /// <returns></returns>
-    public string? ChangeGameInstallPath(GameId gameId, string? path)
+    public string? ChangeGameInstallPath(GameId gameId, string? path, bool locating = true)
     {
-        if (gameId.GameBiz == GameBiz.silverpalace_cn && path is not null)
+        if (locating && gameId.GameBiz == GameBiz.silverpalace_cn && path is not null)
         {
             path = SilverPalaceGame.FindInstallPath(path)
                 ?? throw new DirectoryNotFoundException(Lang.FindGamesDialog_NoGameFilesWereFound);
@@ -613,6 +613,11 @@ internal partial class GameLauncherService
             if (string.IsNullOrWhiteSpace(exe))
             {
                 var folder = GetGameInstallPath(gameId);
+                if (gameId.GameBiz == GameBiz.silverpalace_cn && folder is not null
+                    && SilverPalaceGame.IsInstallationIncomplete(folder))
+                {
+                    throw new InvalidOperationException(Lang.LauncherPage_RepairGame);
+                }
                 var name = await GetGameExeNameAsync(gameId, cancellation);
                 exe = Path.Join(folder, name);
                 verb = "runas";

@@ -1,5 +1,6 @@
 ﻿using Starward.Core.Hypergryph;
 using Starward.Core.SilverPalace;
+using Starward.GameInstall.SilverPalace;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Starward.Core;
@@ -348,6 +349,23 @@ public class HoYoPlayService
         {
             return await client.GetGameContentAsync(gameId, token).ConfigureAwait(false);
         }, tags: _tags, token: cancellation).ConfigureAwait(false);
+    }
+
+
+    public async Task<Version> GetSilverPalaceLatestVersionAsync(CancellationToken cancellation)
+    {
+        using var http = _httpClientFactory.CreateClient();
+        var release = await new SilverPalaceResources(http).GetReleaseAsync(cancellation);
+        return Version.Parse(release.Version.Current);
+    }
+
+    public async Task<(string Version, long DownloadBytes)> GetSilverPalaceInstallInfoAsync(CancellationToken cancellation)
+    {
+        using var http = _httpClientFactory.CreateClient();
+        var resources = new SilverPalaceResources(http);
+        var release = await resources.GetReleaseAsync(cancellation);
+        var manifest = await resources.GetManifestAsync(release, cancellation);
+        return (manifest.Version, manifest.Files.Sum(file => file.Size));
     }
 
 
