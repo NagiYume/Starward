@@ -1,6 +1,6 @@
-﻿using SharpCompress.Compressors.ZStandard;
-using Starward.Setup.Core;
+﻿using Starward.Setup.Core;
 using System.Buffers;
+using System.IO.Compression;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -177,7 +177,7 @@ public class DownloadService
             fs.Position = 0;
             using var response = await _releaseClient.DownloadReleaseFileAsync(manifest, file, cancellation).ConfigureAwait(false);
             using var hs = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
-            using DecompressionStream ds = new(hs, 8192);
+            using var ds = new ZstandardStream(hs, CompressionMode.Decompress, leaveOpen: true);
             byte[] buffer = ArrayPool<byte>.Shared.Rent(8192);
             try
             {

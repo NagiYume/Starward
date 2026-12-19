@@ -723,7 +723,7 @@ async Task CreatePackageAsync(string version, Architecture arch, InstallType typ
                 compressor.CompressDirectory(rootPath, embeddedArchive);
                 Console.WriteLine("Creating setup executable...");
                 await Process.Start("dotnet", $"""
-                    publish src/Starward.Setup -c Release -o publish/{arch.ToLower()}-setup/ -r win-{arch.ToLower()} -p:Version={version}
+                    publish src/Starward.Setup -c Release -o publish/{arch.ToLower()}-setup/ -r win-{arch.ToLower()} -p:Version={version} -p:OfflineInstaller=true
                     """).EnsureExitSuccessAsync();
                 File.Move($"publish/{arch.ToLower()}-setup/Starward.Setup.exe", $"publish/release/package/Starward_Setup_{version}_{arch.ToLower()}.exe", true);
             }

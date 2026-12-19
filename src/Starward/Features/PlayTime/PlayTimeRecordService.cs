@@ -289,7 +289,7 @@ internal class PlayTimeRecordService
         {
             return SilverPalaceGame.ProcessName;
         }
-        string? name = GameLauncherService.GetGameExeName(gameId.GameBiz);
+        string? name = GameLauncherService.GetGameExeName(gameId);
         if (string.IsNullOrWhiteSpace(name))
         {
             var config = await _hoYoPlayService.GetGameConfigAsync(gameId);
