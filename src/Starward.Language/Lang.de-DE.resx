@@ -3074,6 +3074,24 @@ Nach dem Abrufen der Daten können Sie diese in einer beliebigen Sprache in der 
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>Hintergrundbilder konnten nicht geladen werden.</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>Geräte-ID für die Anmeldung</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward verwendet diese ID bei der Anmeldung bei HoYoPlay für alle Konten auf chinesischen, globalen und Testservern. Die Geräte-IDs des Systems und des offiziellen Launchers bleiben unverändert.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>Leer lassen, um die lokale Geräte-ID zu verwenden</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>Nur druckbare ASCII-Zeichen ohne Leerzeichen verwenden.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>Gespeichert. Melde dich mit bereits angemeldeten Konten erneut an, um die Änderung zu übernehmen.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>Der Gerätefingerabdruck für die Anmeldung konnte nicht abgerufen werden. Bitte versuche es erneut.</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>In installierte Version umwandeln</value>
   </data>

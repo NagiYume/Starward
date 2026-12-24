@@ -3075,6 +3075,24 @@
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>背景画像の読み込みに失敗しました。</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>ログイン用デバイス ID</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward から HoYoPlay にログインする際、中国版・グローバル版・テストサーバーのすべてのアカウントでこの ID を使用します。システムや公式ランチャーのデバイス ID は変更されません。</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>空欄の場合はこの PC のデバイス ID を使用</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>空白を除く印字可能な ASCII 文字を入力してください。</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>保存しました。ログイン中のアカウントには再ログインすると反映されます。</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>ログイン用のデバイスフィンガープリントを取得できませんでした。もう一度お試しください。</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>インストール版に変換</value>
   </data>

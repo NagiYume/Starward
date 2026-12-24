@@ -3085,6 +3085,24 @@ After retrieving the data, you can save it to the database in any language or ex
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>Failed to load background images.</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>Login device ID</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward sends this ID when signing in to HoYoPlay with any account on Chinese, global or beta servers. This leaves your system and the official launcher’s device ID unchanged.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>Leave blank to use the local device ID</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>Use printable ASCII characters without spaces.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>Saved. Sign in again to use the new setting for existing accounts.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>Could not obtain the login device fingerprint. Please try again.</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>Convert to Installation</value>
   </data>

@@ -3076,6 +3076,24 @@ Setelah data diambil, kamu dapat menyimpannya ke basis data dalam bahasa apa pun
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>Gagal memuat gambar latar belakang.</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>ID perangkat untuk login</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward menggunakan ID ini saat login ke HoYoPlay untuk semua akun di server Tiongkok, global, dan uji coba. ID perangkat di sistem dan peluncur resmi tetap sama.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>Kosongkan untuk menggunakan ID perangkat ini</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>Gunakan karakter ASCII yang dapat dicetak tanpa spasi.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>Tersimpan. Login kembali ke akun yang aktif untuk menerapkan perubahan.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>Gagal mendapatkan sidik perangkat untuk login. Coba lagi.</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>Konversi ke Versi Terinstal</value>
   </data>

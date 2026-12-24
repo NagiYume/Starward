@@ -15,8 +15,38 @@
     <ScrollViewer>
         <StackPanel Padding="0,0,24,0">
 
+            <TextBlock FontSize="20" Text="{x:Bind lang:Lang.AdvancedSetting_LoginDeviceId, Mode=OneTime}" />
+            <TextBlock Margin="0,12,0,0"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="{x:Bind lang:Lang.AdvancedSetting_LoginDeviceIdDescription, Mode=OneTime}"
+                       TextWrapping="Wrap" />
+            <TextBox Margin="0,12,0,0"
+                     AutomationProperties.Name="{x:Bind lang:Lang.AdvancedSetting_LoginDeviceId, Mode=OneTime}"
+                     IsSpellCheckEnabled="False"
+                     PlaceholderText="{x:Bind lang:Lang.AdvancedSetting_LoginDeviceIdPlaceholder, Mode=OneTime}"
+                     Text="{x:Bind LoginDeviceId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            <StackPanel Margin="0,12,0,0"
+                        Orientation="Horizontal"
+                        Spacing="12">
+                <Button Command="{x:Bind SaveLoginDeviceIdCommand}"
+                        Content="{x:Bind lang:Lang.Common_Save, Mode=OneTime}"
+                        Style="{ThemeResource AccentButtonStyle}" />
+                <Button Command="{x:Bind ResetLoginDeviceIdCommand}"
+                        Content="{x:Bind lang:Lang.Common_RestoreDefaults, Mode=OneTime}" />
+            </StackPanel>
+            <TextBlock Margin="0,8,0,0"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       Text="{x:Bind LoginDeviceIdError}"
+                       TextWrapping="Wrap"
+                       Visibility="{x:Bind LoginDeviceIdError, Converter={StaticResource ObjectToVisibilityConverter}}" />
+            <TextBlock Margin="0,8,0,0"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       Text="{x:Bind lang:Lang.AdvancedSetting_LoginDeviceIdSaved, Mode=OneTime}"
+                       TextWrapping="Wrap"
+                       Visibility="{x:Bind LoginDeviceIdSaved}" />
+
             <!--  转换为安装版  -->
-            <TextBlock FontSize="20" Text="{x:Bind lang:Lang.AdvancedSetting_ConvertToInstallation, Mode=OneTime}" />
+            <TextBlock Margin="0,32,0,0" FontSize="20" Text="{x:Bind lang:Lang.AdvancedSetting_ConvertToInstallation, Mode=OneTime}" />
             <TextBlock Margin="0,12,0,0"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        Text="{x:Bind lang:Lang.AdvancedSetting_ItIsAlreadyAnInstalledVersionOrRunningOnARemovableStorageDeviceSoNoConversionIsNeeded, Mode=OneTime}"

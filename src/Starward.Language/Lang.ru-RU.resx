@@ -3080,6 +3080,24 @@
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>Не удалось загрузить фоновые изображения.</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>ID устройства для входа</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward использует этот ID при входе в HoYoPlay для всех аккаунтов на китайских, глобальных и тестовых серверах. ID устройства в системе и официальном лаунчере не изменится.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>Оставьте поле пустым, чтобы использовать ID этого устройства</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>Используйте печатные символы ASCII без пробелов.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>Сохранено. Чтобы применить изменение к активным аккаунтам, войдите в них заново.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>Не удалось получить отпечаток устройства для входа. Повторите попытку.</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>Преобразовать в установленную версию</value>
   </data>

@@ -3076,6 +3076,24 @@ Sau khi lấy được dữ liệu, bạn có thể lưu dữ liệu ở bất k
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>Không thể tải hình ảnh nền.</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>ID thiết bị đăng nhập</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward dùng ID này khi đăng nhập HoYoPlay bằng mọi tài khoản trên máy chủ Trung Quốc, quốc tế và thử nghiệm. ID thiết bị của hệ thống và trình khởi chạy chính thức vẫn giữ nguyên.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>Để trống để dùng ID của thiết bị này</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>Dùng ký tự ASCII in được, không chứa khoảng trắng.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>Đã lưu. Hãy đăng nhập lại các tài khoản đang hoạt động để áp dụng thay đổi.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>Không thể lấy dấu vân tay thiết bị để đăng nhập. Vui lòng thử lại.</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>Chuyển sang bản cài đặt</value>
   </data>

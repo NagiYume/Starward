@@ -3079,6 +3079,24 @@
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>背景圖片載入失敗。</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>登入裝置 ID</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward 登入米哈遊或 HoYoverse 帳號時使用此 ID，適用於國服、國際服和測試服的所有帳號。不會修改系統或官方啟動器的裝置 ID。</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>留空以使用本機裝置 ID</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>請輸入可列印的 ASCII 字元，不含空格。</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>已儲存。已登入的帳號請重新登入以套用新設定。</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>無法取得登入裝置指紋，請重試。</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>轉換為安裝版</value>
   </data>

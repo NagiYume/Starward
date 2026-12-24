@@ -2,6 +2,7 @@
 using Microsoft.Win32;
 using Starward.Core;
 using Starward.Core.DeviceFp;
+using Starward.Core.Passport;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,7 +17,7 @@ using Windows.Graphics;
 
 namespace Starward.Features.Passport;
 
-internal partial class WindowsDeviceFpService
+internal partial class WindowsDeviceFpService : IPassportDeviceProvider
 {
 
     /// <summary>
@@ -38,22 +39,48 @@ internal partial class WindowsDeviceFpService
     private readonly DeviceFpClient _client;
 
 
+    private readonly SemaphoreSlim _deviceLock = new(1, 1);
+    private readonly Dictionary<ServerRegion, string> _fingerprints = new();
+    private string? _cachedDeviceId;
+    private string? _generatedDeviceId;
+
+
     public WindowsDeviceFpService(DeviceFpClient deviceFpClient)
     {
         _client = deviceFpClient;
     }
 
 
-
-    /// <summary>
-    /// 初始化设备信息
-    /// </summary>
-    public async Task InitializeDeviceFpAsync(ServerRegion region, CancellationToken cancellationToken = default)
+    // 只读 SDK 配置。登录窗口和 Passport 请求共用当前设备 ID，新指纹仅在进程内按区域缓存。
+    public async Task<(string DeviceId, string DeviceFp)> GetLoginDeviceAsync(ServerRegion region, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(GetSdkValue("MIHOYOSDK_DEVICE_FP")))
+        await _deviceLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
+            string? deviceId = AppConfig.CustomLoginDeviceId;
+            string? sdkFp = null;
+            if (string.IsNullOrWhiteSpace(deviceId))
+            {
+                deviceId = GetSdkValue("MIHOYOSDK_DEVICE_ID") ?? (_generatedDeviceId ??= GenerateDeviceId());
+                sdkFp = GetSdkValue("MIHOYOSDK_DEVICE_FP");
+            }
+
+            if (_cachedDeviceId != deviceId)
+            {
+                _fingerprints.Clear();
+                _cachedDeviceId = deviceId;
+            }
+            if (sdkFp is not null)
+            {
+                return (deviceId, sdkFp);
+            }
+            if (_fingerprints.TryGetValue(region, out string? fp))
+            {
+                return (deviceId, fp);
+            }
+
             var extList = await _client.GetExtListAsync(region, DevicePlatform.PC, cancellationToken).ConfigureAwait(false);
-            var request = CreateRequest(extList);
+            var request = CreateRequest(extList, deviceId);
             request.AppName = region switch
             {
                 ServerRegion.miHoYo => "HYP_cn",
@@ -61,53 +88,31 @@ internal partial class WindowsDeviceFpService
                 _ => throw new NotSupportedException($"Region '{region}' is not supported.")
             };
             var result = await _client.GetDeviceFpAsync(region, request, cancellationToken).ConfigureAwait(false);
-            SaveSdkValueIfMissing("MIHOYOSDK_DEVICE_FP", result.DeviceFp);
+            if (string.IsNullOrWhiteSpace(result.DeviceFp))
+            {
+                throw new InvalidOperationException(Lang.AdvancedSetting_LoginDeviceFpFailed);
+            }
+            _fingerprints[region] = result.DeviceFp;
+            return (deviceId, result.DeviceFp);
+        }
+        finally
+        {
+            _deviceLock.Release();
         }
     }
 
 
-
-    /// <summary>
-    /// 登录窗口的 deviceId。与 <see cref="CreateRequest"/> 的取值一致，取注册表缓存，没有就按 HYP 的算法生成。
-    /// </summary>
-    public string GetDeviceId()
+    private DeviceFpRequest CreateRequest(DeviceExtListResult extList, string deviceId)
     {
-        return GetSdkValue("MIHOYOSDK_DEVICE_ID") ?? GenerateDeviceId();
-    }
-
-
-
-    /// <summary>
-    /// 登录窗口的 deviceFp。取注册表缓存，没有就用占位值。
-    /// </summary>
-    public string GetDeviceFp()
-    {
-        return GetSdkValue("MIHOYOSDK_DEVICE_FP") ?? RandomNumberGenerator.GetString("0123456789", 10);
-    }
-
-
-    /// <summary>
-    /// 构造 getFp 请求体：device_id / seed / device_fp 取注册表缓存或默认值，
-    /// </summary>
-    public DeviceFpRequest CreateRequest(DeviceExtListResult extList)
-    {
-        var request = new DeviceFpRequest
+        return new DeviceFpRequest
         {
-            DeviceId = GetSdkValue("MIHOYOSDK_DEVICE_ID") ?? GenerateDeviceId(),
+            DeviceId = deviceId,
             SeedId = GetSdkValue("MIHOYOSDK_SEED_ID") ?? RandomNumberGenerator.GetHexString(16, true),
             SeedTime = GetSdkValue("MIHOYOSDK_SEED_TIME") ?? DateTimeOffset.Now.ToUnixTimeMilliseconds().ToString(),
             Platform = "3",
-            DeviceFp = GetSdkValue("MIHOYOSDK_DEVICE_FP") ?? RandomNumberGenerator.GetString("0123456789", 10),
+            DeviceFp = RandomNumberGenerator.GetString("0123456789", 10),
             ExtFields = JsonSerializer.Serialize(CollectExtFields(extList.ExtList ?? [])),
         };
-
-        // 和 SDK 一样，只在值不存在时回写，避免覆盖启动器/游戏已经写好的数据
-        //SaveSdkValueIfMissing("MIHOYOSDK_DEVICE_FP", request.DeviceFp);
-        SaveSdkValueIfMissing("MIHOYOSDK_SEED_ID", request.SeedId);
-        SaveSdkValueIfMissing("MIHOYOSDK_SEED_TIME", request.SeedTime);
-        SaveSdkValueIfMissing("MIHOYOSDK_DEVICE_UID", GetExtFieldDeviceUid());
-
-        return request;
     }
 
 
@@ -167,20 +172,6 @@ internal partial class WindowsDeviceFpService
             return null;
         }
         return value;
-    }
-
-
-    private static void SaveSdkValueIfMissing(string name, string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value) || GetSdkValue(name) is not null)
-        {
-            return;
-        }
-        try
-        {
-            Registry.SetValue(SdkKey, name, value, RegistryValueKind.String);
-        }
-        catch { }
     }
 
 

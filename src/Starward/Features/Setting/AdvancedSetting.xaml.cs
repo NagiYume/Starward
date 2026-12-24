@@ -28,6 +28,47 @@ public sealed partial class AdvancedSetting : PageBase
 
 
 
+    public string LoginDeviceId
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                LoginDeviceIdError = null;
+                LoginDeviceIdSaved = false;
+            }
+        }
+    } = AppConfig.CustomLoginDeviceId ?? "";
+
+    public string? LoginDeviceIdError { get; private set => SetProperty(ref field, value); }
+
+    public bool LoginDeviceIdSaved { get; private set => SetProperty(ref field, value); }
+
+
+    [RelayCommand]
+    private void SaveLoginDeviceId()
+    {
+        string id = LoginDeviceId.Trim();
+        if (id.AsSpan().ContainsAnyExceptInRange('!', '~'))
+        {
+            LoginDeviceIdError = Lang.AdvancedSetting_LoginDeviceIdInvalid;
+            return;
+        }
+        AppConfig.CustomLoginDeviceId = id.Length == 0 ? null : id;
+        LoginDeviceId = id;
+        LoginDeviceIdSaved = true;
+    }
+
+
+    [RelayCommand]
+    private void ResetLoginDeviceId()
+    {
+        LoginDeviceId = "";
+        SaveLoginDeviceId();
+    }
+
+
     #region 转为安装版
 
 

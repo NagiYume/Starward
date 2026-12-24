@@ -3070,6 +3070,24 @@
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>โหลดรูปภาพพื้นหลังไม่สำเร็จ</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>ID อุปกรณ์สำหรับเข้าสู่ระบบ</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward ใช้ ID นี้เมื่อเข้าสู่ระบบ HoYoPlay ด้วยทุกบัญชีบนเซิร์ฟเวอร์จีน เซิร์ฟเวอร์ทั่วโลก และเซิร์ฟเวอร์ทดสอบ โดยไม่เปลี่ยน ID อุปกรณ์ของระบบหรือตัวเปิดเกมอย่างเป็นทางการ</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>เว้นว่างไว้เพื่อใช้ ID ของอุปกรณ์นี้</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>ใช้อักขระ ASCII ที่พิมพ์ได้โดยไม่มีช่องว่าง</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>บันทึกแล้ว โปรดเข้าสู่ระบบอีกครั้งเพื่อใช้การตั้งค่าใหม่กับบัญชีที่เข้าสู่ระบบอยู่</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>ไม่สามารถรับลายนิ้วมืออุปกรณ์สำหรับเข้าสู่ระบบได้ โปรดลองอีกครั้ง</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>แปลงเป็นเวอร์ชันติดตั้ง</value>
   </data>

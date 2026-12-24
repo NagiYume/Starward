@@ -285,6 +285,12 @@ public static partial class AppConfig
         set => SetValue(value);
     }
 
+    public static string? CustomLoginDeviceId
+    {
+        get => GetValue<string>();
+        set => SetValue(value);
+    }
+
     public static bool AuthLoginGameByPassportAccount
     {
         get => GetValue<bool>();

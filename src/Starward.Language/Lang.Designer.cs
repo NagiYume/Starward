@@ -170,6 +170,60 @@ namespace Starward.Language {
         }
         
         /// <summary>
+        ///   查找类似 Could not obtain the login device fingerprint. Please try again. 的本地化字符串。
+        /// </summary>
+        public static string AdvancedSetting_LoginDeviceFpFailed {
+            get {
+                return ResourceManager.GetString("AdvancedSetting_LoginDeviceFpFailed", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Login device ID 的本地化字符串。
+        /// </summary>
+        public static string AdvancedSetting_LoginDeviceId {
+            get {
+                return ResourceManager.GetString("AdvancedSetting_LoginDeviceId", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Starward sends this ID when signing in to HoYoPlay with any account on Chinese, global or beta servers. This leaves your system and the official launcher’s device ID unchanged. 的本地化字符串。
+        /// </summary>
+        public static string AdvancedSetting_LoginDeviceIdDescription {
+            get {
+                return ResourceManager.GetString("AdvancedSetting_LoginDeviceIdDescription", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Use printable ASCII characters without spaces. 的本地化字符串。
+        /// </summary>
+        public static string AdvancedSetting_LoginDeviceIdInvalid {
+            get {
+                return ResourceManager.GetString("AdvancedSetting_LoginDeviceIdInvalid", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Leave blank to use the local device ID 的本地化字符串。
+        /// </summary>
+        public static string AdvancedSetting_LoginDeviceIdPlaceholder {
+            get {
+                return ResourceManager.GetString("AdvancedSetting_LoginDeviceIdPlaceholder", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   查找类似 Saved. Sign in again to use the new setting for existing accounts. 的本地化字符串。
+        /// </summary>
+        public static string AdvancedSetting_LoginDeviceIdSaved {
+            get {
+                return ResourceManager.GetString("AdvancedSetting_LoginDeviceIdSaved", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   查找类似 Migrate {0} files successfully 的本地化字符串。
         /// </summary>
         public static string AdvancedSetting_Migrate0FilesSuccessfully {

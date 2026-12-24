@@ -47,8 +47,6 @@ public sealed partial class MainView : UserControl
 
     private readonly HoYoPlayService _hoYoPlayService = AppConfig.GetService<HoYoPlayService>();
 
-    private readonly WindowsDeviceFpService _windowsDeviceFpService = AppConfig.GetService<WindowsDeviceFpService>();
-
 
     public GameId? CurrentGameId { get; private set => SetProperty(ref field, value); }
 
@@ -477,7 +475,6 @@ public sealed partial class MainView : UserControl
             UpdateHypFlyoutLayout();
             if (CurrentLauncherConfig?.CanLogin ?? false)
             {
-                _ = _windowsDeviceFpService.InitializeDeviceFpAsync(CurrentLauncherConfig.Region);
                 PassportUsers = new(PassportService.GetPassportUserInfos(CurrentLauncherConfig.Region));
                 if (PassportUsers.Count > 0)
                 {

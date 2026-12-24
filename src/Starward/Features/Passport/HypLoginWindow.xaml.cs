@@ -5,6 +5,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.Web.WebView2.Core;
 using Starward.Core;
+using Starward.Core.Passport;
 using Starward.Features.UrlProtocol;
 using System;
 using System.Collections.Generic;
@@ -96,6 +97,7 @@ public sealed partial class HypLoginWindow : WindowBase
 
 
     private TaskCompletionSource<PassportUserInfoModel?> _loginTaskSource;
+    private readonly CancellationTokenSource _windowClosed = new();
 
 
     public async Task<PassportUserInfoModel?> LoginAsync()
@@ -119,6 +121,7 @@ public sealed partial class HypLoginWindow : WindowBase
 
     private void HypLoginWindow_Closed(object sender, WindowEventArgs args)
     {
+        _windowClosed.Cancel();
         try
         {
             UrlProtocolService.UnregisterHypLoginProtocol();
@@ -148,9 +151,12 @@ public sealed partial class HypLoginWindow : WindowBase
             await webview.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(JsScript);
             webview.CoreWebView2.AddWebResourceRequestedFilter($"{WebHost}/*", CoreWebView2WebResourceContext.All);
 
-            string url = $"{WebHost}/index.html{BuildUrlQuery()}";
+            var device = await AppConfig.GetService<IPassportDeviceProvider>().GetLoginDeviceAsync(ServerRegion, _windowClosed.Token);
+            _windowClosed.Token.ThrowIfCancellationRequested();
+            string url = $"{WebHost}/index.html{BuildUrlQuery(device.DeviceId, device.DeviceFp)}";
             webview.CoreWebView2.Navigate(url);
         }
+        catch (OperationCanceledException) when (_windowClosed.IsCancellationRequested) { }
         catch (Exception ex)
         {
             _loginTaskSource?.TrySetException(ex);
@@ -158,9 +164,8 @@ public sealed partial class HypLoginWindow : WindowBase
     }
 
 
-    private string BuildUrlQuery()
+    private string BuildUrlQuery(string deviceId, string deviceFp)
     {
-        WindowsDeviceFpService deviceFpService = AppConfig.GetService<WindowsDeviceFpService>();
         var query = new List<KeyValuePair<string, string>>();
 
         if (ServerRegion is ServerRegion.miHoYo)
@@ -187,8 +192,8 @@ public sealed partial class HypLoginWindow : WindowBase
         }
 
         query.Add(new("schema", "starward-hyp-login"));
-        query.Add(new("deviceId", deviceFpService.GetDeviceId()));
-        query.Add(new("deviceFp", deviceFpService.GetDeviceFp()));
+        query.Add(new("deviceId", deviceId));
+        query.Add(new("deviceFp", deviceFp));
         query.Add(new("deviceName", Environment.MachineName));
         query.Add(new("deviceModel", "x86_64"));
         query.Add(new("osSystem", Environment.OSVersion.Version.Build >= 22000 ? "Windows 11 Version 2009" : "Windows 10 Version 1909"));

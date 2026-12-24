@@ -3076,6 +3076,24 @@ Dopo aver recuperato i dati, puoi salvarli nel database in qualsiasi lingua o es
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>Impossibile caricare le immagini di sfondo.</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>ID dispositivo per l’accesso</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward usa questo ID per accedere a HoYoPlay con tutti gli account sui server cinesi, globali e di prova. L’ID del dispositivo del sistema e del launcher ufficiale rimane invariato.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>Lascia vuoto per usare l’ID del dispositivo locale</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>Usa caratteri ASCII stampabili senza spazi.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>Salvato. Accedi di nuovo con gli account già connessi per applicare la modifica.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>Impossibile ottenere l’impronta del dispositivo per l’accesso. Riprova.</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>Converti in versione installata</value>
   </data>

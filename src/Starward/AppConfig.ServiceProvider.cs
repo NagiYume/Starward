@@ -135,7 +135,7 @@ public static partial class AppConfig
         sc.AddSingleton<GameRecordStarRailService>();
         sc.AddSingleton<GameRecordZZZService>();
         sc.AddSingleton<GameRecordPlanetService>();
-        sc.AddSingleton<WindowsDeviceFpService>();
+        sc.AddSingleton<IPassportDeviceProvider, WindowsDeviceFpService>();
         sc.AddSingleton<PassportClient>();
         sc.AddSingleton<PassportService>();
 

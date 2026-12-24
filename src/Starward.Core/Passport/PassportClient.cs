@@ -10,6 +10,14 @@ public class PassportClient
     private readonly HttpClient _httpClient;
 
 
+    private readonly IPassportDeviceProvider? _deviceProvider;
+
+    public PassportClient(HttpClient httpClient, IPassportDeviceProvider deviceProvider) : this(httpClient)
+    {
+        _deviceProvider = deviceProvider;
+    }
+
+
     public PassportClient(HttpClient? httpClient = null)
     {
         _httpClient = httpClient ?? new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All }) { DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrHigher };
@@ -25,14 +33,17 @@ public class PassportClient
 
 
 
-    private void AddPassportHeaders(HttpRequestMessage request, PassportUserInfo userInfo)
+    private async Task AddPassportHeadersAsync(HttpRequestMessage request, PassportUserInfo userInfo, CancellationToken cancellationToken)
     {
+        var (deviceId, deviceFp) = _deviceProvider is null
+            ? (DeviceId, DeviceFp)
+            : await _deviceProvider.GetLoginDeviceAsync(userInfo.Region, cancellationToken).ConfigureAwait(false);
         request.Headers.Add("x-rpc-app_id", userInfo.IsGlobalServer ? "ddxf6vlr1reo" : "ddxf5qt290cg");
         request.Headers.Add("x-rpc-client_type", "3");
         request.Headers.Add("x-rpc-game_biz", userInfo.IsGlobalServer ? "hyp_global" : "hyp_cn");
         request.Headers.Add("x-rpc-sdk_version", userInfo.IsGlobalServer ? "2.55.3" : "2.55.2");
-        request.Headers.Add("x-rpc-device_id", DeviceId);
-        request.Headers.Add("x-rpc-device_fp", DeviceFp);
+        request.Headers.Add("x-rpc-device_id", deviceId);
+        request.Headers.Add("x-rpc-device_fp", deviceFp);
         request.Headers.Add("x-rpc-device_model", "x86_64");
         request.Headers.Add("x-rpc-device_name", Environment.MachineName);
         request.Headers.Add("x-rpc-device_os", Environment.OSVersion.Version.Build > 22000 ? "Windows 11 Version 2009" : "Windows 10 Version 1909");
@@ -114,7 +125,7 @@ public class PassportClient
         {
             throw new NotSupportedException($"Passport region '{userInfo.Region}' is not supported.");
         }
-        AddPassportHeaders(request, userInfo);
+        await AddPassportHeadersAsync(request, userInfo, cancellationToken).ConfigureAwait(false);
         return await SendAsync<SessionVerifyResult>(request, cancellationToken).ConfigureAwait(false);
     }
 
@@ -148,7 +159,7 @@ public class PassportClient
         {
             throw new NotSupportedException($"Passport region '{userInfo.Region}' is not supported.");
         }
-        AddPassportHeaders(request, userInfo);
+        await AddPassportHeadersAsync(request, userInfo, cancellationToken).ConfigureAwait(false);
         await SendAsync<LogoutResult>(request, cancellationToken).ConfigureAwait(false);
     }
 
@@ -188,7 +199,7 @@ public class PassportClient
         {
             throw new NotSupportedException($"Passport region '{userInfo.Region}' is not supported.");
         }
-        AddPassportHeaders(request, userInfo);
+        await AddPassportHeadersAsync(request, userInfo, cancellationToken).ConfigureAwait(false);
         var result = await SendAsync<CrossLoginTokenResult>(request, cancellationToken).ConfigureAwait(false);
         return result.Url;
     }
@@ -229,7 +240,7 @@ public class PassportClient
         {
             throw new NotSupportedException($"Passport region '{userInfo.Region}' is not supported.");
         }
-        AddPassportHeaders(request, userInfo);
+        await AddPassportHeadersAsync(request, userInfo, cancellationToken).ConfigureAwait(false);
         return await SendAsync<AuthTicketResult>(request, cancellationToken).ConfigureAwait(false);
     }
 
@@ -258,7 +269,7 @@ public class PassportClient
         message.Headers.Add("DS", DynamicSecret.CreatePassportDS(userInfo.Region, request));
         if (androidDevice is null)
         {
-            AddPassportHeaders(message, userInfo);
+            await AddPassportHeadersAsync(message, userInfo, cancellation).ConfigureAwait(false);
         }
         else
         {
@@ -303,7 +314,7 @@ public class PassportClient
         message.Headers.Add("Cookie", $"stoken={userInfo.Stoken};mid={userInfo.Mid};stuid={userInfo.Aid}");
         if (androidDevice is null)
         {
-            AddPassportHeaders(message, userInfo);
+            await AddPassportHeadersAsync(message, userInfo, cancellation).ConfigureAwait(false);
         }
         else
         {

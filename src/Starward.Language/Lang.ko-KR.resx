@@ -3076,6 +3076,24 @@
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>배경 이미지를 불러오지 못했습니다.</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>로그인 기기 ID</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward에서 HoYoPlay에 로그인할 때 중국, 글로벌 및 테스트 서버의 모든 계정에 이 ID를 사용합니다. 시스템 및 공식 런처의 기기 ID는 변경되지 않습니다.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>비워 두면 이 PC의 기기 ID 사용</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>공백을 제외한 인쇄 가능한 ASCII 문자를 입력하세요.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>저장했습니다. 이미 로그인한 계정은 다시 로그인하면 새 설정이 적용됩니다.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>로그인 기기 지문을 가져오지 못했습니다. 다시 시도하세요.</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>설치 버전으로 변환</value>
   </data>

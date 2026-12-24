@@ -3076,6 +3076,24 @@ Después de recuperar los datos, puede guardarlos en la base de datos en cualqui
   <data name="Widget_FailedToLoadBackgroundImages" xml:space="preserve">
     <value>No se pudieron cargar las imágenes de fondo.</value>
   </data>
+  <data name="AdvancedSetting_LoginDeviceId" xml:space="preserve">
+    <value>ID de dispositivo para iniciar sesión</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdDescription" xml:space="preserve">
+    <value>Starward usa este ID al iniciar sesión en HoYoPlay con cualquier cuenta en servidores chinos, globales y de prueba. El ID de dispositivo del sistema y del lanzador oficial no cambia.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdPlaceholder" xml:space="preserve">
+    <value>Deja el campo vacío para usar el ID del dispositivo local</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdInvalid" xml:space="preserve">
+    <value>Usa caracteres ASCII imprimibles sin espacios.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceIdSaved" xml:space="preserve">
+    <value>Guardado. Vuelve a iniciar sesión en las cuentas activas para aplicar el cambio.</value>
+  </data>
+  <data name="AdvancedSetting_LoginDeviceFpFailed" xml:space="preserve">
+    <value>No se pudo obtener la huella del dispositivo para iniciar sesión. Inténtalo de nuevo.</value>
+  </data>
   <data name="AdvancedSetting_ConvertToInstallation" xml:space="preserve">
     <value>Convertir a versión instalada</value>
   </data>
